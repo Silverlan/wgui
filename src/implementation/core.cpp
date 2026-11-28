@@ -4,6 +4,7 @@
 module pragma.gui;
 
 import :core;
+import :config_skin;
 import pragma.string.unicode;
 
 #undef DrawState
@@ -61,6 +62,8 @@ void pragma::gui::WGUI::Close()
 		windows.pop();
 	}
 
+	types::StyledRect::clear_style_cache_buffer(s_wgui->GetContext());
+
 	s_wgui = nullptr;
 	FontManager::Close();
 	types::WIText::ClearTextBuffer();
@@ -88,12 +91,14 @@ void pragma::gui::WGUI::RegisterTypes()
 	RegisterType<WIContentWrapper>("WIContentWrapper");
 	RegisterType<WIContextMenu>("WIContextMenu");
 	RegisterType<WIDropDownMenu>("WIDropDownMenu");
+	RegisterType<WIDropDownMenuOption>("WIDropDownMenuOption");
 	RegisterType<WILine>("WILine");
 	RegisterType<WIMenuItem>("WIMenuItem");
 	RegisterType<WISegmentedRectSegment>("WISegmentedRectSegment");
 	RegisterType<WISegmentedRect>("WISegmentedRect");
 	RegisterType<WI9SliceRect>("WI9SliceRect");
 	RegisterType<WIRect>("WIRect");
+	RegisterType<StyledRect>("styled_rect");
 	RegisterType<WIOutlinedRect>("WIOutlinedRect");
 	RegisterType<WITexturedRect>("WITexturedRect");
 	RegisterType<WIRoundedRect>("WIRoundedRect");
@@ -106,9 +111,8 @@ void pragma::gui::WGUI::RegisterTypes()
 	RegisterType<WINumericEntry>("WINumericEntry");
 	RegisterType<WIText>("WIText");
 	RegisterType<WITooltip>("WITooltip");
-	RegisterType<HBox>("HBox");
-	RegisterType<VBox>("VBox");
-	static_assert(NUMBER_OF_CORE_UI_ELEMENT_TYPES == 26, "Update this variable when types are added or removed.");
+	RegisterType<FlexBox>("FlexBox");
+	static_assert(NUMBER_OF_CORE_UI_ELEMENT_TYPES == 25, "Update this variable when types are added or removed.");
 }
 
 void pragma::gui::WGUI::RegisterElement(types::WIBase &el, const std::string &className, types::WIBase *parent)
@@ -122,8 +126,7 @@ void pragma::gui::WGUI::RegisterElement(types::WIBase &el, const std::string &cl
 		if(elBase)
 			el.SetParent(elBase);
 	}
-	el.m_class = className;
-	el.AddStyleClass(el.GetClass());
+	el.m_class = util::register_global_string(string::get_lower(className));
 	el.Initialize();
 	if(m_createCallback != nullptr)
 		m_createCallback(el);
@@ -202,6 +205,7 @@ pragma::gui::WGUI::ResultCode pragma::gui::WGUI::Initialize(std::optional<Vector
 	shaderManager.RegisterShader("wguistencil", [](prosper::IPrContext &context, const std::string &identifier) { return new shaders::ShaderStencil(context, identifier); });
 	shaderManager.RegisterShader("wguisubtexturedrect", [](prosper::IPrContext &context, const std::string &identifier) { return new shaders::ShaderTexturedSubRect(context, identifier); });
 	shaderManager.RegisterShader("wgui_nine_slice_textured_rect", [](prosper::IPrContext &context, const std::string &identifier) { return new shaders::ShaderTexturedNineSlice(context, identifier); });
+	shaderManager.RegisterShader("wgui_styled_rect", [](prosper::IPrContext &context, const std::string &identifier) { return new shaders::StyledRect(context, identifier); });
 
 	m_shaders[math::to_integral(shaders::ShaderType::Colored)] = shaderManager.GetShader("wguicolored");
 	m_shaders[math::to_integral(shaders::ShaderType::ColoredRect)] = shaderManager.GetShader("wguicolored_cheap");
@@ -214,8 +218,9 @@ pragma::gui::WGUI::ResultCode pragma::gui::WGUI::Initialize(std::optional<Vector
 	m_shaders[math::to_integral(shaders::ShaderType::TexturedNineSlice)] = shaderManager.GetShader("wgui_nine_slice_textured_rect");
 	m_shaders[math::to_integral(shaders::ShaderType::TexturedCheap)] = shaderManager.GetShader("wguitextured_cheap");
 	m_shaders[math::to_integral(shaders::ShaderType::TexturedExpensive)] = shaderManager.GetShader("wguitextured_expensive");
+	m_shaders[math::to_integral(shaders::ShaderType::StyledRect)] = shaderManager.GetShader("wgui_styled_rect");
 	m_shaders[math::to_integral(shaders::ShaderType::Stencil)] = shaderManager.GetShader("wguistencil");
-	static_assert(math::to_integral(shaders::ShaderType::Count) == 12, "Update this list when new shaders are added!");
+	static_assert(math::to_integral(shaders::ShaderType::Count) == 13, "Update this list when new shaders are added!");
 
 	GetContext().GetPipelineLoader().Flush();
 
@@ -242,6 +247,23 @@ pragma::gui::WGUI::ResultCode pragma::gui::WGUI::Initialize(std::optional<Vector
 	if(resolution.has_value())
 		base->SetSize(*resolution);
 	return ResultCode::Ok;
+}
+
+pragma::gui::types::FlexBox *pragma::gui::WGUI::CreateVBox(Element *parent)
+{
+	auto *flexBox = Create<types::FlexBox>(parent);
+	if(!flexBox)
+		return nullptr;
+	flexBox->SetFlexDirection(types::FlexDirection::Vertical);
+	return flexBox;
+}
+pragma::gui::types::FlexBox *pragma::gui::WGUI::CreateHBox(Element *parent)
+{
+	auto *flexBox = Create<types::FlexBox>(parent);
+	if(!flexBox)
+		return nullptr;
+	flexBox->SetFlexDirection(types::FlexDirection::Horizontal);
+	return flexBox;
 }
 
 prosper::IRenderPass &pragma::gui::WGUI::GetMsaaRenderPass() const { return *m_msaaRenderPass; }
@@ -347,6 +369,13 @@ prosper::Window *pragma::gui::WGUI::FindWindowUnderCursor()
 	return const_cast<prosper::Window *>(elRoot->GetWindow());
 }
 pragma::gui::types::WIRoot *pragma::gui::WGUI::FindRootElementUnderCursor() { return FindWindowRootElementUnderCursor(); }
+void pragma::gui::WGUI::SetLogHandler(const std::function<void(std::string_view, pragma::util::LogSeverity)> &logger) { m_logHandler = logger; }
+void pragma::gui::WGUI::Log(std::string_view msg, util::LogSeverity severity) const
+{
+	if (!m_logHandler)
+		return;
+	m_logHandler(msg, severity);
+}
 size_t pragma::gui::WGUI::GetLastThinkIndex() const { return m_thinkIndex; }
 void pragma::gui::WGUI::BeginDraw()
 {
@@ -395,7 +424,17 @@ void pragma::gui::WGUI::Think(const std::shared_ptr<prosper::IPrimaryCommandBuff
 	m_tDelta = static_cast<double>(t - m_tLastThink);
 	m_tLastThink = static_cast<double>(t);
 
-	for(auto i = decltype(m_thinkingElements.size()) {0u}; i < m_thinkingElements.size();) {
+	if(m_thinkingElementsDirty) {
+		std::stable_sort(m_thinkingElements.begin(), m_thinkingElements.end(), [](const WIHandle &a, const WIHandle &b) {
+			auto aDepth = a.IsValid() ? a->GetDepth() : std::numeric_limits<uint32_t>::max();
+			auto bDepth = b.IsValid() ? b->GetDepth() : std::numeric_limits<uint32_t>::max();
+			return aDepth < bDepth;
+		});
+		m_thinkingElementsDirty = false;
+	}
+
+	auto n = m_thinkingElements.size();
+	for(size_t i = 0; i < math::min(n, m_thinkingElements.size());) {
 		auto &hEl = m_thinkingElements.at(i);
 		if(hEl.IsValid() == false) {
 			m_thinkingElements.erase(m_thinkingElements.begin() + i);
@@ -456,7 +495,7 @@ pragma::gui::types::WIBase *pragma::gui::WGUI::Create(std::string classname, typ
 	types::WIBase *(*factory)(void) = map.FindFactory(classname);
 	if(factory != nullptr) {
 		auto *p = factory();
-		p->m_class = classname;
+		p->m_class = util::register_global_string(string::get_lower(classname));
 		if(parent != nullptr)
 			p->SetParent(parent);
 		return p;
@@ -464,7 +503,7 @@ pragma::gui::types::WIBase *pragma::gui::WGUI::Create(std::string classname, typ
 	return nullptr;
 }
 
-void pragma::gui::WGUI::SetupElement(types::WIBase &el, const std::string className) { el.m_class = className; }
+void pragma::gui::WGUI::SetupElement(types::WIBase &el, const std::string className) { el.m_class = util::register_global_string(string::get_lower(className)); }
 
 pragma::gui::types::WIRoot *pragma::gui::WGUI::GetBaseElement(const prosper::Window *window)
 {
@@ -777,24 +816,66 @@ pragma::gui::WISkin *pragma::gui::WGUI::RegisterSkin(std::string id, std::unique
 	return pSkin;
 }
 
+pragma::gui::ConfigSkin *pragma::gui::WGUI::LoadSkin(std::string_view skinName)
+{
+	auto filePath = util::DirPath("scripts/ui/skins/") / std::string{skinName};
+	auto candidate = filePath.GetString() +".udm_b";
+	if (!fs::exists(candidate))
+		candidate = filePath.GetString() +".udm";
+	filePath = candidate;
+	auto &fileName = filePath.GetString();
+	auto f = fs::open_file(fileName, fs::FileMode::Read | fs::FileMode::Binary);
+	if (!f)
+	{
+		Log(std::format("Failed to load json skin '{}': File not found!", fileName), util::LogSeverity::Error);
+		return nullptr;
+	}
+	if (!m_defaultSkinFactory)
+	{
+		Log(std::format("Failed to load json skin '{}': No default skin factory defined!", fileName), util::LogSeverity::Error);
+		return nullptr;
+	}
+	auto *skin = m_defaultSkinFactory();
+	if (!skin)
+	{
+		Log(std::format("Failed to load json skin '{}': Skin factory failed to create skin!", fileName), util::LogSeverity::Error);
+		return nullptr;
+	}
+	auto pskin = std::unique_ptr<WISkin>{skin};
+	auto fptr = std::make_unique<fs::File>(f);
+	if (auto result = skin->LoadUdm(std::move(fptr)); !result)
+	{
+		Log(std::format("Failed to load json skin '{}': {}", fileName, result.error()), util::LogSeverity::Error);
+		return nullptr;
+	}
+	RegisterSkin(std::string{skinName}, std::move(pskin));
+	return skin;
+}
+
+void pragma::gui::WGUI::SetDefaultSkinFactory(const std::function<ConfigSkin*()> &factory) { m_defaultSkinFactory = factory; }
+
 void pragma::gui::WGUI::SetSkin(std::string skin)
 {
+    string::to_lower(skin);
+    auto it = m_skins.find(skin);
+    if(m_skin != nullptr && it != m_skins.end() && it->second.get() == m_skin)
+        return;
 	for(auto &hEl : m_rootElements) {
 		if(hEl.IsValid() == false)
 			continue;
-		string::to_lower(skin);
-		auto it = m_skins.find(skin);
-		if(m_skin != nullptr && it != m_skins.end() && it->second.get() == m_skin)
-			return;
 		hEl->ResetSkin();
-		if(it == m_skins.end()) {
-			m_skin = nullptr;
-			return;
-		}
-		m_skin = it->second.get();
-		if(m_skin == nullptr)
-			return;
-		hEl->ApplySkin(m_skin);
+	}
+    if(it == m_skins.end()) {
+        m_skin = nullptr;
+        return;
+    }
+    m_skin = it->second.get();
+    if(m_skin == nullptr)
+        return;
+	for(auto &hEl : m_rootElements) {
+		if(hEl.IsValid() == false)
+			continue;
+        hEl->ApplySkin(m_skin);
 	}
 }
 pragma::gui::WISkin *pragma::gui::WGUI::GetSkin() { return m_skin; }

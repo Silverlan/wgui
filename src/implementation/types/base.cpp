@@ -16,7 +16,7 @@ bool pragma::gui::is_valid(const pragma::gui::WIHandle &hEl) { return hEl.IsVali
 
 pragma::gui::types::WIBase::WIBase()
     : CallbackHandler(), m_cursor(platform::Cursor::Shape::Default), m_color(util::ColorProperty::Create(colors::White)), m_bVisible(util::BoolProperty::Create(true)), m_bHasFocus(util::BoolProperty::Create(false)), m_bMouseInBounds(util::BoolProperty::Create(false)),
-      m_scale {util::Vector2Property::Create(Vector2 {1.f, 1.f})}
+      m_scale {util::Vector2Property::Create(Vector2 {1.f, 1.f})}, m_class {util::register_global_string("wibase")}
 {
 	RegisterCallback<void>("OnFocusGained");
 	RegisterCallback<void>("OnFocusKilled");
@@ -60,22 +60,39 @@ pragma::gui::types::WIBase::~WIBase()
 	}
 	m_fade = nullptr;
 }
-void pragma::gui::types::WIBase::UpdateAlignToParent()
+pragma::gui::WGUI &pragma::gui::types::WIBase::GetSystem() const { return WGUI::GetInstance(); }
+void pragma::gui::types::WIBase::UpdateParentAlignment()
 {
-	if(!math::is_flag_set(m_stateFlags, StateFlags::AutoAlignToParentXBit | StateFlags::AutoAlignToParentYBit))
+	if(m_horizontalAlignment == Alignment::None && m_verticalAlignment == Alignment::None)
 		return;
 	auto *parent = GetParent();
 	if(parent == nullptr)
 		return;
-	auto &pos = GetPos();
+	auto pos = GetPos();
 	auto size = GetSize();
-	if((math::is_flag_set(m_stateFlags, StateFlags::AutoAlignToParentXBit) == true && pos.x != 0) || (math::is_flag_set(m_stateFlags, StateFlags::AutoAlignToParentYBit) == true && pos.y != 0))
-		SetPos(0, 0);
-	if(math::is_flag_set(m_stateFlags, StateFlags::AutoAlignToParentXBit) == true)
-		size.x = parent->GetWidth();
-	if(math::is_flag_set(m_stateFlags, StateFlags::AutoAlignToParentYBit) == true)
-		size.y = parent->GetHeight();
-	SetSize(size);
+	const auto &parentSize = parent->GetSize();
+	for(auto [i, alignment] : std::views::enumerate(std::array<Alignment, 2> {m_horizontalAlignment, m_verticalAlignment})) {
+		switch(alignment) {
+		case Alignment::Start:
+			pos[i] = 0;
+			break;
+		case Alignment::End:
+			pos[i] = parentSize[i] - size[i];
+			break;
+		case Alignment::Center:
+			pos[i] = math::round(parentSize[i] / 2.f - size[i] / 2.f);
+			break;
+		case Alignment::Fill:
+			pos[i] = 0;
+			size[i] = parentSize[i];
+			break;
+		}
+	}
+
+	if(pos != GetPos())
+		SetPos(pos);
+	if(size != GetSize())
+		SetSize(size);
 }
 
 void pragma::gui::types::WIBase::SetLocalRenderTransform(const math::ScaledTransform &transform) { m_localRenderTransform = std::make_unique<math::ScaledTransform>(transform); }
@@ -186,40 +203,41 @@ void pragma::gui::types::WIBase::ScheduleUpdate()
 }
 bool pragma::gui::types::WIBase::IsUpdateScheduled() const { return math::is_flag_set(m_stateFlags, StateFlags::UpdateScheduledBit); }
 bool pragma::gui::types::WIBase::IsRemovalScheduled() const { return math::is_flag_set(m_stateFlags, StateFlags::RemoveScheduledBit); }
-void pragma::gui::types::WIBase::SetAutoAlignToParent(bool bX, bool bY, bool bReload)
+void pragma::gui::types::WIBase::SetAlignment(Alignment alignment)
 {
-	if(bReload == false && bX == math::is_flag_set(m_stateFlags, StateFlags::AutoAlignToParentXBit) && bY == math::is_flag_set(m_stateFlags, StateFlags::AutoAlignToParentYBit))
+	SetHorizontalAlignment(alignment);
+	SetVerticalAlignment(alignment);
+}
+void pragma::gui::types::WIBase::SetHorizontalAlignment(Alignment alignment)
+{
+	m_horizontalAlignment = alignment;
+	if(alignment == Alignment::Fill) // Fill is incompatible with auto-size
+		SetAutoSizeToContents(false, ShouldAutoSizeToContentsY(), false);
+	UpdateParentAlignment();
+}
+void pragma::gui::types::WIBase::SetVerticalAlignment(Alignment alignment)
+{
+	m_verticalAlignment = alignment;
+	if(alignment == Alignment::Fill) // Fill is incompatible with auto-size
+		SetAutoSizeToContents(ShouldAutoSizeToContentsX(), false, false);
+	UpdateParentAlignment();
+}
+pragma::gui::Alignment pragma::gui::types::WIBase::GetHorizontalAlignment() const { return m_horizontalAlignment; }
+pragma::gui::Alignment pragma::gui::types::WIBase::GetVerticalAlignment() const { return m_verticalAlignment; }
+void pragma::gui::types::WIBase::SetElementStateFlags(ElementStateFlags state) { m_elementStateFlags = state; }
+pragma::gui::ElementStateFlags pragma::gui::types::WIBase::GetElementStateFlags() const { return m_elementStateFlags; }
+void pragma::gui::types::WIBase::SetElementState(ElementStateFlags state, bool enabled)
+{
+	if (!std::has_single_bit(math::to_integral(state)))
+		throw std::invalid_argument {"Only single-bit flag is allowed."};
+	if(enabled == math::is_flag_set(m_elementStateFlags, state))
 		return;
-	math::set_flag(m_stateFlags, StateFlags::AutoAlignToParentXBit, bX);
-	math::set_flag(m_stateFlags, StateFlags::AutoAlignToParentYBit, bY);
-	UpdateAlignToParent();
+	math::set_flag(m_elementStateFlags, state, enabled);
+	if(HasStyleForState(state))
+		RefreshSkin();
 }
-void pragma::gui::types::WIBase::SetAutoCenterToParentX(bool b)
-{
-	if(b)
-		SetAnchorHorizontalCenter();
-	else
-		SetAnchorEdgeEnabled(Anchor::Edge::HorizontalCenter, false);
-	UpdateAnchorTransform();
-}
-void pragma::gui::types::WIBase::SetAutoCenterToParentY(bool b)
-{
-	if(b)
-		SetAnchorVerticalCenter();
-	else
-		SetAnchorEdgeEnabled(Anchor::Edge::VerticalCenter, false);
-	UpdateAnchorTransform();
-}
-void pragma::gui::types::WIBase::SetAutoAlignToParent(bool bX, bool bY) { SetAutoAlignToParent(bX, bY, false); }
-void pragma::gui::types::WIBase::SetAutoAlignToParent(bool b) { SetAutoAlignToParent(b, b, false); }
-void pragma::gui::types::WIBase::SetAutoCenterToParent(bool b)
-{
-	SetAutoCenterToParentX(b);
-	SetAutoCenterToParentY(b);
-}
-bool pragma::gui::types::WIBase::GetAutoAlignToParentX() const { return math::is_flag_set(m_stateFlags, StateFlags::AutoAlignToParentXBit); }
-bool pragma::gui::types::WIBase::GetAutoAlignToParentY() const { return math::is_flag_set(m_stateFlags, StateFlags::AutoAlignToParentYBit); }
-bool pragma::gui::types::WIBase::GetAutoAlignToParent() const { return (GetAutoAlignToParentX() == true || GetAutoAlignToParentY() == true) ? true : false; }
+bool pragma::gui::types::WIBase::IsElementStateEnabled(ElementStateFlags state) const { return math::is_flag_set(m_elementStateFlags, state); }
+
 bool pragma::gui::types::WIBase::GetMouseMovementCheckEnabled() { return math::is_flag_set(m_stateFlags, StateFlags::MouseCheckEnabledBit); }
 void pragma::gui::types::WIBase::SetMouseMovementCheckEnabled(bool b)
 {
@@ -270,7 +288,7 @@ void pragma::gui::types::WIBase::TrapFocus(bool b)
 	}
 }
 bool pragma::gui::types::WIBase::IsFocusTrapped() { return math::is_flag_set(m_stateFlags, StateFlags::TrapFocusBit); }
-std::string pragma::gui::types::WIBase::GetClass() const { return m_class; }
+pragma::util::GString pragma::gui::types::WIBase::GetClass() const { return m_class; }
 pragma::gui::TypeId pragma::gui::types::WIBase::GetTypeId() const
 {
 	auto typeId = WGUI::GetInstance().GetTypeFactory().FindTypeId(GetClass());
@@ -357,8 +375,40 @@ void pragma::gui::types::WIBase::SetY(int y, ChangeSource changeSource)
 		return;
 	SetPos(m_pos.x, y, changeSource);
 }
+void pragma::gui::types::WIBase::SetDimensionPos(Axis axis, int value, ChangeSource changeSource)
+{
+	switch (axis)
+	{
+	case Axis::X:
+		return SetX(value, changeSource);
+	case Axis::Y:
+		return SetY(value, changeSource);
+	}
+}
+int32_t pragma::gui::types::WIBase::GetDimensionPos(Axis axis) const
+{
+	switch (axis)
+	{
+	case Axis::X:
+		return GetX();
+	case Axis::Y:
+		return GetY();
+	}
+	std::unreachable();
+	return 0;
+}
 void pragma::gui::types::WIBase::ApplyX(int x) { SetX(x, ChangeSource::Layout); }
 void pragma::gui::types::WIBase::ApplyY(int y) { SetY(y, ChangeSource::Layout); }
+void pragma::gui::types::WIBase::ApplyDimensionPos(Axis axis, int value)
+{
+	switch (axis)
+	{
+	case Axis::X:
+		return ApplyX(value);
+	case Axis::Y:
+		return ApplyY(value);
+	}
+}
 float pragma::gui::types::WIBase::GetAspectRatio() const
 {
 	auto h = GetHeight();
@@ -382,6 +432,28 @@ void pragma::gui::types::WIBase::SetHeight(int h, bool keepRatio, ChangeSource c
 		w = h * GetAspectRatio();
 	SetSize(w, h, changeSource);
 }
+void pragma::gui::types::WIBase::SetDimensionSize(Axis axis, int value, bool keepRatio, ChangeSource changeSource)
+{
+	switch (axis)
+	{
+	case Axis::X:
+		return SetWidth(value, keepRatio, changeSource);
+	case Axis::Y:
+		return SetHeight(value, keepRatio, changeSource);
+	}
+}
+int32_t pragma::gui::types::WIBase::GetDimensionSize(Axis axis) const
+{
+	switch (axis)
+	{
+	case Axis::X:
+		return GetWidth();
+	case Axis::Y:
+		return GetHeight();
+	}
+	std::unreachable();
+	return 0;
+}
 void pragma::gui::types::WIBase::ApplyWidth(int w)
 {
 	if(w == GetWidth())
@@ -393,6 +465,16 @@ void pragma::gui::types::WIBase::ApplyHeight(int h)
 	if(h == GetHeight())
 		return;
 	SetHeight(h, false, ChangeSource::Layout);
+}
+void pragma::gui::types::WIBase::ApplyDimensionSize(Axis axis, int value)
+{
+	switch (axis)
+	{
+	case Axis::X:
+		return ApplyWidth(value);
+	case Axis::Y:
+		return ApplyHeight(value);
+	}
 }
 int pragma::gui::types::WIBase::GetZPos() const { return m_zpos; }
 float pragma::gui::types::WIBase::GetAlpha() const { return m_color->GetValue().a / 255.f; }
@@ -541,7 +623,7 @@ void pragma::gui::types::WIBase::SetBackgroundElement(bool backgroundElement, bo
 		//SetSize(GetParent()->GetSize());
 		//SetAnchor(0.f,0.f,1.f,1.f);
 		if(HasAnchor() == false)
-			SetAutoAlignToParent(true);
+			SetAlignment(Alignment::Fill);
 		SetZPos(-100);
 	}
 }
@@ -559,6 +641,7 @@ void pragma::gui::types::WIBase::RequestFocus()
 	if(elRoot && !WGUI::GetInstance().SetFocusedElement(this, elRoot))
 		return;
 	*m_bHasFocus = true;
+	SetElementState(ElementStateFlags::Focused, true);
 	OnFocusGained();
 }
 const pragma::util::PBoolProperty &pragma::gui::types::WIBase::GetFocusProperty() const { return m_bHasFocus; }
@@ -567,6 +650,7 @@ void pragma::gui::types::WIBase::KillFocus(bool bForceKill)
 	if(!HasFocus() || (bForceKill == false && IsFocusTrapped() && IsVisible()))
 		return;
 	*m_bHasFocus = false;
+	SetElementState(ElementStateFlags::Focused, false);
 	auto *elRoot = GetBaseRootElement();
 	if(elRoot)
 		WGUI::GetInstance().SetFocusedElement(nullptr, elRoot);
@@ -848,7 +932,7 @@ void pragma::gui::types::WIBase::GetChildren(const std::string &className, std::
 {
 	for(unsigned int i = 0; i < m_children.size(); i++) {
 		WIHandle &hChild = m_children[i];
-		if(hChild.IsValid() && string::compare(hChild->GetClass(), className, false))
+		if(hChild.IsValid() && string::compare<std::string_view>(hChild->GetClass(), className, false))
 			children.push_back(hChild);
 	}
 }
@@ -856,7 +940,7 @@ pragma::gui::types::WIBase *pragma::gui::types::WIBase::GetFirstChild(const std:
 {
 	for(unsigned int i = 0; i < m_children.size(); i++) {
 		WIHandle &hChild = m_children[i];
-		if(hChild.IsValid() && string::compare(hChild->GetClass(), className, false))
+		if(hChild.IsValid() && string::compare<std::string_view>(hChild->GetClass(), className, false))
 			return hChild.get();
 	}
 	return nullptr;
@@ -885,7 +969,7 @@ pragma::gui::types::WIBase *pragma::gui::types::WIBase::GetChild(const std::stri
 	unsigned int j = 0;
 	for(unsigned int i = 0; i < m_children.size(); i++) {
 		WIHandle &hChild = m_children[i];
-		if(hChild.IsValid() && string::compare(hChild->GetClass(), className, false) && j++ == idx)
+		if(hChild.IsValid() && string::compare<std::string_view>(hChild->GetClass(), className, false) && j++ == idx)
 			return hChild.get();
 	}
 	return nullptr;
@@ -895,7 +979,7 @@ pragma::gui::types::WIBase *pragma::gui::types::WIBase::FindChildByName(const st
 	std::vector<WIHandle>::iterator it;
 	for(it = m_children.begin(); it != m_children.end(); it++) {
 		WIHandle &hChild = *it;
-		if(hChild.IsValid() && string::compare(hChild->GetName(), name, false))
+		if(hChild.IsValid() && string::compare<std::string_view>(hChild->GetName(), name, false))
 			return hChild.get();
 	}
 	return nullptr;
@@ -985,8 +1069,7 @@ void pragma::gui::types::WIBase::SetSize(int x, int y, ChangeSource changeSource
 	if(x < 0 || y < 0)
 		throw std::logic_error("Negative size not allowed!");
 #endif
-	x = math::max(x, 0);
-	y = math::max(y, 0);
+	std::tie(x, y) = ClampSize(x, y);
 
 	if(x == m_size.x && y == m_size.y && changeSource != ChangeSource::User)
 		return;
@@ -1006,7 +1089,7 @@ void pragma::gui::types::WIBase::SetSize(int x, int y, ChangeSource changeSource
 			continue;
 		hChild->UpdateAnchorTransform();
 
-		if(math::is_flag_set(hChild->m_stateFlags, StateFlags::AutoAlignToParentXBit | StateFlags::AutoAlignToParentYBit))
+		if(hChild->m_horizontalAlignment != Alignment::None || hChild->m_verticalAlignment != Alignment::None)
 			hasAutoAlignChild = true;
 	}
 
@@ -1014,7 +1097,7 @@ void pragma::gui::types::WIBase::SetSize(int x, int y, ChangeSource changeSource
 		for(auto &hChild : m_children) {
 			if(is_valid(hChild) == false)
 				continue;
-			hChild->UpdateAlignToParent();
+			hChild->UpdateParentAlignment();
 		}
 	}
 	UpdateParentAutoSizeToContents();
@@ -1025,6 +1108,73 @@ void pragma::gui::types::WIBase::SetSize(int x, int y, ChangeSource changeSource
 void pragma::gui::types::WIBase::OnSizeChanged(const Vector2i &oldSize, ChangeSource changedSource) {}
 void pragma::gui::types::WIBase::ApplySize(const Vector2i &size) { ApplySize(size.x, size.y); }
 void pragma::gui::types::WIBase::ApplySize(int x, int y) { SetSize(x, y, ChangeSource::Layout); }
+
+int32_t pragma::gui::types::WIBase::GetMinWidth() const { return m_minSize.x; }
+int32_t pragma::gui::types::WIBase::GetMinHeight() const { return m_minSize.y; }
+void pragma::gui::types::WIBase::ClampSize()
+{
+	auto curSize = GetSize();
+	auto newSize = curSize;
+	newSize.x = ClampWidth(newSize.x);
+	newSize.y = ClampHeight(newSize.y);
+	if (newSize == curSize)
+		return;
+	SetSize(newSize.x, newSize.y, ChangeSource::Layout);
+}
+void pragma::gui::types::WIBase::SetMinWidth(int32_t w)
+{
+	m_minSize.x = w;
+	ClampSize();
+}
+void pragma::gui::types::WIBase::SetMinHeight(int32_t h)
+{
+	m_minSize.y = h;
+	ClampSize();
+}
+void pragma::gui::types::WIBase::SetMinSize(Vector2i size)
+{
+	m_minSize = size;
+	ClampSize();
+}
+std::optional<int32_t> pragma::gui::types::WIBase::GetMaxWidth() const { return m_maxWidth; }
+std::optional<int32_t> pragma::gui::types::WIBase::GetMaxHeight() const { return m_maxHeight; }
+void pragma::gui::types::WIBase::SetMaxWidth(std::optional<int32_t> w)
+{
+	m_maxWidth = w;
+	ClampSize();
+}
+void pragma::gui::types::WIBase::SetMaxHeight(std::optional<int32_t> h)
+{
+	m_maxHeight = h;
+	ClampSize();
+}
+void pragma::gui::types::WIBase::SetMaxSize(Vector2i size)
+{
+	m_maxWidth = size.x;
+	m_maxHeight = size.y;
+	ClampSize();
+}
+int32_t pragma::gui::types::WIBase::ClampWidth(int32_t w) const
+{
+	w = math::max(w, m_minSize.x);
+	if (m_maxWidth)
+		w = math::min(w, *m_maxWidth);
+	return w;
+}
+int32_t pragma::gui::types::WIBase::ClampHeight(int32_t h) const
+{
+	h = math::max(h, m_minSize.y);
+	if (m_maxHeight)
+		h = math::min(h, *m_maxHeight);
+	return h;
+}
+std::pair<int32_t, int32_t> pragma::gui::types::WIBase::ClampSize(int32_t w, int32_t h) const
+{
+	w = ClampWidth(w);
+	h = ClampHeight(h);
+	return {w, h};
+}
+
 Mat4 pragma::gui::types::WIBase::GetTransformPose(const Vector2i &origin, int w, int h, const Mat4 &poseParent, const Vector2 &scale) const
 {
 	Vector3 normOrigin {(origin.x) * 2, (origin.y) * 2, 0.f};
@@ -1099,11 +1249,11 @@ void pragma::gui::types::WIBase::ResetSkin()
 {
 	if(math::is_flag_set(m_stateFlags, StateFlags::SkinAppliedBit) == true) {
 		if(m_skin != nullptr)
-			m_skin->Release(this);
+			m_skin->Release(*this);
 		else {
 			WISkin *skinCurrent = WGUI::GetInstance().GetSkin();
 			if(skinCurrent != nullptr)
-				skinCurrent->Release(this);
+				skinCurrent->Release(*this);
 		}
 		math::set_flag(m_stateFlags, StateFlags::SkinAppliedBit, false);
 		UpdateThink();
@@ -1141,7 +1291,7 @@ void pragma::gui::types::WIBase::ApplySkin(WISkin *skin)
 	if(m_skin == nullptr)
 		m_skin = WGUI::GetInstance().GetSkin();
 	if(m_skin != nullptr)
-		m_skin->Initialize(this);
+		m_skin->Initialize(*this);
 	std::vector<WIHandle> *children = GetChildren();
 	for(unsigned int i = 0; i < children->size(); i++) {
 		WIHandle &hChild = (*children)[i];
@@ -1160,6 +1310,7 @@ pragma::gui::WISkin *pragma::gui::types::WIBase::GetSkin()
 	auto *parent = GetParent();
 	return parent ? parent->GetSkin() : WGUI::GetInstance().GetSkin();
 }
+void pragma::gui::types::WIBase::ApplyStyle(Style &style) {}
 void pragma::gui::types::WIBase::SetThinkIfInvisible(bool bThinkIfInvisible)
 {
 	math::set_flag(m_stateFlags, StateFlags::UpdateIfInvisibleBit, bThinkIfInvisible);
@@ -1481,6 +1632,31 @@ pragma::gui::types::WIBase *pragma::gui::types::WIBase::Wrap(const std::string &
 	return wrapper;
 }
 bool pragma::gui::types::WIBase::HasAnchor() const { return m_anchor.has_value(); }
+void pragma::gui::types::WIBase::SetAnchorOffset(Anchor::Edge edge, float offset)
+{
+	if(!m_anchor)
+		return;
+	switch(edge) {
+	case Anchor::Edge::Left:
+		m_anchor->pxOffsetLeft = offset;
+		break;
+	case Anchor::Edge::Right:
+		m_anchor->pxOffsetRight = offset;
+		break;
+	case Anchor::Edge::Top:
+		m_anchor->pxOffsetTop = offset;
+		break;
+	case Anchor::Edge::Bottom:
+		m_anchor->pxOffsetBottom = offset;
+		break;
+	case Anchor::Edge::HorizontalCenter:
+		m_anchor->pxOffsetHorizontalCenter = offset;
+		break;
+	case Anchor::Edge::VerticalCenter:
+		m_anchor->pxOffsetVerticalCenter = offset;
+		break;
+	}
+}
 std::pair<Vector2, Vector2> pragma::gui::types::WIBase::GetAnchorBounds(uint32_t refWidth, uint32_t refHeight) const
 {
 	auto anchorMin = Vector2 {m_anchor->left * refWidth, m_anchor->top * refHeight};
@@ -1518,8 +1694,32 @@ bool pragma::gui::types::WIBase::IsAnchorEdgeEnabled(Anchor::Edge edge) const
 		return false;
 	return m_anchor->IsEdgeEnabled(edge);
 }
-bool pragma::gui::types::WIBase::HasHorizontalAnchor() const { return IsAnchorEdgeEnabled(pragma::gui::Anchor::Edge::Left) || IsAnchorEdgeEnabled(pragma::gui::Anchor::Edge::Right) || IsAnchorEdgeEnabled(pragma::gui::Anchor::Edge::HorizontalCenter); }
-bool pragma::gui::types::WIBase::HasVerticalAnchor() const { return IsAnchorEdgeEnabled(pragma::gui::Anchor::Edge::Top) || IsAnchorEdgeEnabled(pragma::gui::Anchor::Edge::Bottom) || IsAnchorEdgeEnabled(pragma::gui::Anchor::Edge::VerticalCenter); }
+bool pragma::gui::types::WIBase::HasHorizontalAnchor() const { return IsAnchorEdgeEnabled(Anchor::Edge::Left) || IsAnchorEdgeEnabled(Anchor::Edge::Right) || IsAnchorEdgeEnabled(Anchor::Edge::HorizontalCenter); }
+bool pragma::gui::types::WIBase::HasVerticalAnchor() const { return IsAnchorEdgeEnabled(Anchor::Edge::Top) || IsAnchorEdgeEnabled(Anchor::Edge::Bottom) || IsAnchorEdgeEnabled(Anchor::Edge::VerticalCenter); }
+bool pragma::gui::types::WIBase::IsStretchedByAnchorX() const
+{
+	// If left and right anchor are defined, then the element's width is defined by the parent.
+	// The only exception is if the left and right anchor values are the same, in which case
+	// the anchor only defines the element's x position and has no effect on its width.
+	if(IsAnchorEdgeEnabled(Anchor::Edge::Left) && IsAnchorEdgeEnabled(Anchor::Edge::Right)) {
+		if(math::abs(m_anchor->right -m_anchor->left) < 0.001f)
+			return false;
+		return true;
+	}
+	return false;
+}
+bool pragma::gui::types::WIBase::IsStretchedByAnchorY() const
+{
+	// If top and bottom anchor are defined, then the element's height is defined by the parent.
+	// The only exception is if the top and bottom anchor values are the same, in which case
+	// the anchor only defines the element's y position and has no effect on its height.
+	if(IsAnchorEdgeEnabled(Anchor::Edge::Top) && IsAnchorEdgeEnabled(Anchor::Edge::Bottom)) {
+		if(math::abs(m_anchor->bottom -m_anchor->top) < 0.001f)
+			return false;
+		return true;
+	}
+	return false;
+}
 void pragma::gui::types::WIBase::InitializeAnchor(Anchor::EdgeFlags edges)
 {
 	if(!m_anchor.has_value())
@@ -1584,8 +1784,8 @@ void pragma::gui::types::WIBase::SetAnchorHorizontalCenter(int32_t offset)
 	m_anchor->SetEdgeEnabled(Anchor::Edge::Left, false);
 	m_anchor->SetEdgeEnabled(Anchor::Edge::Right, false);
 	m_anchor->SetEdgeEnabled(Anchor::Edge::HorizontalCenter);
-	m_anchor->left = 0.f;
-	m_anchor->right = 1.f;
+	m_anchor->left = 0.5f;
+	m_anchor->right = 0.5f;
 	m_anchor->pxOffsetHorizontalCenter = offset;
 
 	InitializeAnchor(Anchor::EdgeFlags::HorizontalCenter);
@@ -1598,8 +1798,8 @@ void pragma::gui::types::WIBase::SetAnchorVerticalCenter(int32_t offset)
 	m_anchor->SetEdgeEnabled(Anchor::Edge::Top, false);
 	m_anchor->SetEdgeEnabled(Anchor::Edge::Bottom, false);
 	m_anchor->SetEdgeEnabled(Anchor::Edge::VerticalCenter);
-	m_anchor->top = 0.f;
-	m_anchor->bottom = 1.f;
+	m_anchor->top = 0.5f;
+	m_anchor->bottom = 0.5f;
 	m_anchor->pxOffsetVerticalCenter = offset;
 
 	InitializeAnchor(Anchor::EdgeFlags::VerticalCenter);
@@ -1630,7 +1830,6 @@ void pragma::gui::types::WIBase::SetAnchor(Anchor::Edge edge, float f)
 {
 	if(m_anchor.has_value() == false)
 		m_anchor = Anchor {};
-	m_anchor->SetEdgeEnabled(edge, true);
 	switch(edge) {
 	case Anchor::Edge::Left:
 		m_anchor->left = f;
@@ -1645,7 +1844,6 @@ void pragma::gui::types::WIBase::SetAnchor(Anchor::Edge edge, float f)
 		m_anchor->bottom = f;
 		break;
 	}
-	InitializeAnchor(Anchor::edge_to_flag(edge));
 }
 bool pragma::gui::types::WIBase::GetAnchor(float &outLeft, float &outTop, float &outRight, float &outBottom) const
 {
@@ -1760,11 +1958,15 @@ void pragma::gui::types::WIBase::OnRemove() {}
 void pragma::gui::types::WIBase::UpdateThink()
 {
 	auto &wgui = WGUI::GetInstance();
-	auto it = math::is_flag_set(m_stateFlags, StateFlags::IsInThinkingList) ? std::find_if(wgui.m_thinkingElements.begin(), wgui.m_thinkingElements.end(), [this](const WIHandle &hEl) { return hEl.get() == this; }) : wgui.m_thinkingElements.end();
+	auto it = wgui.m_thinkingElements.end();
+	if(math::is_flag_set(m_stateFlags, StateFlags::IsInThinkingList))
+		it = std::find_if(wgui.m_thinkingElements.begin(), wgui.m_thinkingElements.end(), [this](WIHandle &hEl) { return hEl.get() == this; });
+
 	if(ShouldThink()) {
 		if(it != wgui.m_thinkingElements.end())
 			return;
 		wgui.m_thinkingElements.push_back(GetHandle());
+		wgui.m_thinkingElementsDirty = true;
 		m_stateFlags |= StateFlags::IsInThinkingList;
 		return;
 	}
@@ -1820,8 +2022,7 @@ void pragma::gui::types::WIBase::SetParent(WIBase *base, std::optional<uint32_t>
 	ClearParent();
 	if(base == nullptr) {
 		m_parent = WIHandle();
-		if(GetAutoAlignToParent() == true)
-			SetAutoAlignToParent(true, true);
+		UpdateParentAlignment();
 		UpdateVisibility();
 		UpdateParentThink();
 		return;
@@ -1830,9 +2031,7 @@ void pragma::gui::types::WIBase::SetParent(WIBase *base, std::optional<uint32_t>
 	m_parent = base->GetHandle();
 	base->AddChild(this, childIndex, false);
 
-	if((m_stateFlags & (StateFlags::AutoAlignToParentXBit | StateFlags::AutoAlignToParentYBit)) != StateFlags::None)
-		SetAutoAlignToParent(math::is_flag_set(m_stateFlags, StateFlags::AutoAlignToParentXBit), math::is_flag_set(m_stateFlags, StateFlags::AutoAlignToParentYBit), true);
-
+	UpdateParentAlignment();
 	UpdateVisibility();
 	UpdateParentThink();
 	base->UpdateAutoSizeToContents();
@@ -1938,7 +2137,10 @@ void pragma::gui::types::WIBase::UpdateMouseInBounds(const Vector2 &relPos, bool
 		*m_bMouseInBounds = false;
 	else
 		*m_bMouseInBounds = DoPosInBounds(relPos);
-	if(old == *m_bMouseInBounds || !math::is_flag_set(m_stateFlags, StateFlags::AcceptMouseInputBit))
+	if(old == *m_bMouseInBounds)
+		return;
+	SetElementState(ElementStateFlags::Hover, *m_bMouseInBounds);
+	if(!math::is_flag_set(m_stateFlags, StateFlags::AcceptMouseInputBit))
 		return;
 	if(*m_bMouseInBounds == true)
 		OnCursorEntered();
@@ -2155,26 +2357,33 @@ pragma::util::EventReply pragma::gui::types::WIBase::InjectScrollInput(Vector2 o
 	return util::EventReply::Unhandled;
 }
 
-std::vector<std::string> &pragma::gui::types::WIBase::GetStyleClasses() { return m_styleClasses; }
-void pragma::gui::types::WIBase::AddStyleClass(const std::string &className)
+std::vector<pragma::util::GString> &pragma::gui::types::WIBase::GetStyleClasses() { return m_styleClasses; }
+void pragma::gui::types::WIBase::AddStyleClass(std::string_view className)
 {
-	auto lname = className;
-	string::to_lower(lname);
-	auto it = std::find(m_styleClasses.begin(), m_styleClasses.end(), lname);
-	if(it != m_styleClasses.end())
+	if(HasStyleClass(className))
 		return;
-	m_styleClasses.push_back(lname);
+	std::string lclassName {className};
+	string::to_lower(lclassName);
+	m_styleClasses.push_back(util::register_global_string(lclassName));
 }
-void pragma::gui::types::WIBase::RemoveStyleClass(const std::string &className)
+void pragma::gui::types::WIBase::RemoveStyleClass(std::string_view className)
 {
-	auto lname = className;
-	string::to_lower(lname);
-	auto it = std::find(m_styleClasses.begin(), m_styleClasses.end(), lname);
+	auto it = FindStyleClass(className);
 	if(it == m_styleClasses.end())
 		return;
 	m_styleClasses.erase(it);
 }
+std::vector<pragma::util::GString>::iterator pragma::gui::types::WIBase::FindStyleClass(std::string_view className)
+{
+	return std::find_if(m_styleClasses.begin(), m_styleClasses.end(), [&className](const util::GString &styleClass) { return string::compare(className, static_cast<std::string_view>(styleClass), false); });
+}
+std::vector<pragma::util::GString>::const_iterator pragma::gui::types::WIBase::FindStyleClass(std::string_view className) const { return const_cast<WIBase *>(this)->FindStyleClass(className); }
+bool pragma::gui::types::WIBase::HasStyleClass(std::string_view className) const { return FindStyleClass(className) != m_styleClasses.end(); }
 void pragma::gui::types::WIBase::ClearStyleClasses() { m_styleClasses.clear(); }
+
+void pragma::gui::types::WIBase::SetStyledStatesMask(ElementStateFlags mask) { m_styledStatesMask = mask; }
+pragma::gui::ElementStateFlags pragma::gui::types::WIBase::GetStyledStatesMask() const { return m_styledStatesMask; }
+bool pragma::gui::types::WIBase::HasStyleForState(ElementStateFlags state) const { return math::is_flag_set(m_styledStatesMask, state); }
 
 /////////////////
 

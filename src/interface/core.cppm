@@ -35,6 +35,7 @@ namespace pragma::gui {
 export namespace pragma::gui {
 	namespace types {
 		class WIRoot;
+		class FlexBox;
 	}
 	namespace shaders {
 		class Shader;
@@ -50,6 +51,7 @@ export namespace pragma::gui {
 		class ShaderTexturedRect;
 		class ShaderTexturedRectExpensive;
 		class ShaderStencil;
+		class StyledRect;
 
 		enum class ShaderType : uint8_t {
 			Colored = 0,
@@ -63,6 +65,7 @@ export namespace pragma::gui {
 			TexturedNineSlice,
 			TexturedCheap,
 			TexturedExpensive,
+			StyledRect,
 			Stencil,
 
 			Count,
@@ -114,6 +117,10 @@ export namespace pragma::gui {
 			using type = ShaderTexturedRectExpensive;
 		};
 		template<>
+		struct ShaderTraits<ShaderType::StyledRect> {
+			using type = StyledRect;
+		};
+		template<>
 		struct ShaderTraits<ShaderType::Stencil> {
 			using type = ShaderStencil;
 		};
@@ -126,8 +133,9 @@ export namespace pragma::gui {
 #endif
 	}
 
+	class ConfigSkin;
 	using Element = types::WIBase;
-	constexpr size_t NUMBER_OF_CORE_UI_ELEMENT_TYPES = 26;
+	constexpr size_t NUMBER_OF_CORE_UI_ELEMENT_TYPES = 25;
 	class DLLWGUI WGUI : public prosper::ContextObject {
 	  public:
 		friend Element;
@@ -172,6 +180,8 @@ export namespace pragma::gui {
 			Setup<TElement>(*el, parent);
 			return el;
 		}
+		types::FlexBox *CreateVBox(Element *parent = nullptr);
+		types::FlexBox *CreateHBox(Element *parent = nullptr);
 		template<class TElement>
 		void Setup(Element &el, Element *parent = nullptr)
 		{
@@ -246,6 +256,8 @@ export namespace pragma::gui {
 			return static_cast<TSkin *>(RegisterSkin(id, std::move(skin)));
 		}
 		WISkin *RegisterSkin(std::string id, std::unique_ptr<WISkin> &&skin);
+		ConfigSkin *LoadSkin(std::string_view skinName);
+		void SetDefaultSkinFactory(const std::function<ConfigSkin*()> &factory);
 		void SetSkin(std::string skin);
 		std::string GetSkinName();
 		WISkin *GetSkin();
@@ -270,6 +282,9 @@ export namespace pragma::gui {
 		uint64_t GetNextGuiElementIndex() const { return m_nextGuiElementIndex; }
 		void BeginDraw();
 		void EndDraw();
+
+		void SetLogHandler(const std::function<void(std::string_view, util::LogSeverity)> &logger);
+		void Log(std::string_view msg, util::LogSeverity severity) const;
 
 		size_t GetLastThinkIndex() const;
 		TooltipManager &GetTooltipManager() { return m_tooltipManager; }
@@ -297,6 +312,7 @@ export namespace pragma::gui {
 		std::unique_ptr<TypeFactory> m_typeFactory;
 		std::atomic<bool> m_lockedForDrawing = false;
 		WISkin *m_skin = nullptr;
+		std::function<ConfigSkin*()> m_defaultSkinFactory = nullptr;
 		bool m_bGUIUpdateRequired = false;
 		std::unordered_map<std::string, std::unique_ptr<WISkin>> m_skins = {};
 		std::weak_ptr<material::MaterialManager> m_matManager = {};
@@ -313,10 +329,12 @@ export namespace pragma::gui {
 		uint64_t m_nextGuiElementIndex = 0u;
 		LocaleResolver m_localeResolver;
 		TooltipManager m_tooltipManager;
+		std::function<void(std::string_view, util::LogSeverity)> m_logHandler;
 
 		// In general very few elements actually need to apply any continuous logic,
 		// so we keep a separate reference to those elements for better efficiency.
 		std::vector<WIHandle> m_thinkingElements;
+		bool m_thinkingElementsDirty = false;
 
 		std::priority_queue<UpdateInfo, std::vector<UpdateInfo>, UpdatePriority> m_updateQueue;
 		std::optional<uint32_t> m_currentUpdateDepth = {};

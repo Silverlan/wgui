@@ -43,9 +43,7 @@ void pragma::gui::WITextTagSelection::SetEndOffset(string::TextOffset offset)
 void pragma::gui::WITextTagSelection::InitializeOverlay(types::WIBase &overlay)
 {
 	overlay.SetZPos(5);
-	auto *pRect = WGUI::GetInstance().Create<types::WIRect>(&overlay);
-	pRect->SetAutoAlignToParent(true);
-	pRect->SetColor(0.75f, 0.75f, 0.75f);
+	overlay.AddStyleClass("text-selection");
 }
 bool pragma::gui::WITextTagSelection::IsValid() const { return m_startAnchorPoint.IsValid() && m_endAnchorPoint.IsValid(); }
 void pragma::gui::WITextTagSelection::Apply()

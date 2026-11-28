@@ -39,10 +39,37 @@ export namespace pragma::gui {
 		Count,
 	};
 
+	enum class Alignment : uint8_t {
+		None = 0,
+		Start,
+		Center,
+		End,
+		Fill,
+
+		Count,
+	};
+
+	enum class ElementStateFlags : uint8_t {
+		None = 0,
+		Hover = 1,
+		Pressed = Hover << 1,
+		Focused = Pressed << 1,
+
+		// Logical States
+		Disabled = Focused << 1,
+		Selected = Disabled << 1,
+		Checked = Selected << 1,
+		Error = Checked << 1,
+
+		First = Hover,
+		Last = Error,
+	};
+
 	DLLWGUI bool is_valid(const WIHandle &hEl);
 
 	class WISkin;
 	class WGUI;
+	struct Style;
 	namespace types {
 		class WIRoot;
 		class DLLWGUI WIBase : public util::CallbackHandler {
@@ -55,9 +82,7 @@ export namespace pragma::gui {
 				AcceptKeyboardInputBit = AcceptMouseInputBit << 1u,
 				AcceptScrollInputBit = AcceptKeyboardInputBit << 1u,
 				MouseCheckEnabledBit = AcceptScrollInputBit << 1u,
-				AutoAlignToParentXBit = MouseCheckEnabledBit << 1u,
-				AutoAlignToParentYBit = AutoAlignToParentXBit << 1u,
-				TrapFocusBit = AutoAlignToParentYBit << 1u,
+				TrapFocusBit = MouseCheckEnabledBit << 1u,
 				ShouldScissorBit = TrapFocusBit << 1u,
 				UpdateScheduledBit = ShouldScissorBit << 1u,
 				RemoveScheduledBit = UpdateScheduledBit << 1u,
@@ -91,12 +116,23 @@ export namespace pragma::gui {
 			virtual ~WIBase();
 			WIBase(const WIBase &) = delete;
 			WIBase &operator=(const WIBase &) = delete;
+			WGUI &GetSystem() const;
 			virtual std::ostream &Print(std::ostream &stream) const;
+
+			template<class TElement>
+			WIHandle CreateChild()
+			{
+				TElement *pGUI = WGUI::GetInstance().Create<TElement>(this);
+				return pGUI->GetHandle();
+			}
+
 			platform::Cursor::Shape GetCursor() const;
 			void SetCursor(platform::Cursor::Shape cursor);
 			void Resize();
 			void SetSkin(std::string skin);
 			void ResetSkin();
+			WISkin *GetSkin();
+			virtual void ApplyStyle(Style &style);
 			std::optional<std::string> GetSkinName() const;
 			void SetSkinCallbacksEnabled(bool enabled);
 			const std::string &GetName() const;
@@ -111,20 +147,22 @@ export namespace pragma::gui {
 			void SetUserData4(const std::shared_ptr<void> &userData);
 			void SetShouldScissor(bool b);
 			bool GetShouldScissor() const;
-			void SetAutoAlignToParent(bool bX, bool bY);
-			void SetAutoAlignToParent(bool b);
-			void SetAutoCenterToParentX(bool b);
-			void SetAutoCenterToParentY(bool b);
-			void SetAutoCenterToParent(bool b);
+			void SetAlignment(Alignment alignment);
+			void SetHorizontalAlignment(Alignment alignment);
+			void SetVerticalAlignment(Alignment alignment);
+			Alignment GetHorizontalAlignment() const;
+			Alignment GetVerticalAlignment() const;
+			void SetElementStateFlags(ElementStateFlags state);
+			ElementStateFlags GetElementStateFlags() const;
+
+			void SetElementState(ElementStateFlags state, bool enabled);
+			bool IsElementStateEnabled(ElementStateFlags state) const;
 			void CenterToParentX();
 			void CenterToParentY();
-			bool GetAutoAlignToParentX() const;
-			bool GetAutoAlignToParentY() const;
-			bool GetAutoAlignToParent() const;
 			virtual void Initialize();
 			void TrapFocus(bool b);
 			bool IsFocusTrapped();
-			virtual std::string GetClass() const;
+			virtual util::GString GetClass() const;
 			TypeId GetTypeId() const;
 			void CallOnRemove(CallbackHandle callback);
 			// Anything with a higher z-position will be drawn in front of everything with a lower one.
@@ -178,13 +216,19 @@ export namespace pragma::gui {
 			Vector2i GetEndPos() const;
 			void SetX(int x, ChangeSource changeSource = ChangeSource::User);
 			void SetY(int y, ChangeSource changeSource = ChangeSource::User);
+			void SetDimensionPos(Axis axis, int value, ChangeSource changeSource = ChangeSource::User);
+			int32_t GetDimensionPos(Axis axis) const;
 			void ApplyX(int x);
 			void ApplyY(int y);
+			void ApplyDimensionPos(Axis axis, int value);
 			float GetAspectRatio() const;
 			void SetWidth(int w, bool keepRatio = false, ChangeSource changeSource = ChangeSource::User);
 			void SetHeight(int h, bool keepRatio = false, ChangeSource changeSource = ChangeSource::User);
+			void SetDimensionSize(Axis axis, int value, bool keepRatio = false, ChangeSource changeSource = ChangeSource::User);
+			int32_t GetDimensionSize(Axis axis) const;
 			void ApplyWidth(int w);
 			void ApplyHeight(int h);
+			void ApplyDimensionSize(Axis axis, int value);
 			Mat4 GetAbsolutePose() const;
 			Vector2 GetAbsolutePos(const Vector2 &localPos, bool includeRotation = true) const;
 			Vector2 GetAbsolutePos(bool includeRotation = true) const;
@@ -223,6 +267,21 @@ export namespace pragma::gui {
 			void SetSize(int x, int y, ChangeSource changeSource = ChangeSource::User);
 			void ApplySize(const Vector2i &size);
 			void ApplySize(int x, int y);
+
+			int32_t GetMinWidth() const;
+			int32_t GetMinHeight() const;
+			void SetMinWidth(int32_t w);
+			void SetMinHeight(int32_t h);
+			void SetMinSize(Vector2i size);
+			std::optional<int32_t> GetMaxWidth() const;
+			std::optional<int32_t> GetMaxHeight() const;
+			void SetMaxWidth(std::optional<int32_t> w);
+			void SetMaxHeight(std::optional<int32_t> h);
+			void SetMaxSize(Vector2i size);
+			int32_t ClampWidth(int32_t w) const;
+			int32_t ClampHeight(int32_t h) const;
+			std::pair<int32_t, int32_t> ClampSize(int32_t w, int32_t h) const;
+
 			virtual void Draw(int w, int h, std::shared_ptr<prosper::ICommandBuffer> &cmdBuf);
 			void Draw(const DrawInfo &drawInfo, DrawState &drawState, const Vector2i &offsetParent, const Vector2i &scissorOffset, const Vector2i &scissorSize, const Vector2 &scale, uint32_t testStencilLevel = 0u);
 			void Draw(const DrawInfo &drawInfo, DrawState &drawState);
@@ -311,10 +370,14 @@ export namespace pragma::gui {
 			bool IsAncestor(WIBase *el);
 			bool IsAncestorOf(WIBase *el);
 
-			std::vector<std::string> &GetStyleClasses();
-			void AddStyleClass(const std::string &className);
-			void RemoveStyleClass(const std::string &className);
+			std::vector<util::GString> &GetStyleClasses();
+			void AddStyleClass(std::string_view className);
+			void RemoveStyleClass(std::string_view className);
+			bool HasStyleClass(std::string_view className) const;
 			void ClearStyleClasses();
+			void SetStyledStatesMask(ElementStateFlags mask);
+			ElementStateFlags GetStyledStatesMask() const;
+			bool HasStyleForState(ElementStateFlags state) const;
 
 			void SetTooltip(const string::Utf8StringArg &msg);
 			void SetTooltip(const LocalizedString &str);
@@ -341,6 +404,8 @@ export namespace pragma::gui {
 			bool IsAnchorEdgeEnabled(Anchor::Edge edge) const;
 			bool HasHorizontalAnchor() const;
 			bool HasVerticalAnchor() const;
+			bool IsStretchedByAnchorX() const;
+			bool IsStretchedByAnchorY() const;
 			void AnchorWithMargin(uint32_t left, uint32_t top, uint32_t right, uint32_t bottom);
 			void AnchorWithMargin(uint32_t margin);
 			void SetAnchor(Anchor::Edge edge, float f);
@@ -349,6 +414,8 @@ export namespace pragma::gui {
 			bool HasAnchor() const;
 			std::pair<Vector2, Vector2> GetAnchorBounds() const;
 			std::pair<Vector2, Vector2> GetAnchorBounds(uint32_t refWidth, uint32_t refHeight) const;
+			void SetAnchorOffset(Anchor::Edge edge, float offset);
+			void UpdateAnchorTransform(bool positionOnly = false);
 
 			uint32_t GetDepth() const { return m_depth; }
 
@@ -403,9 +470,10 @@ export namespace pragma::gui {
 			virtual void OnChildDeleted(WIBase &child);
 			virtual void OnChildVisibilityChanged(WIBase &child, bool visible);
 			virtual void RefreshLocale() {}
+			void ClampSize();
 			void AddChild(WIBase *child, std::optional<uint32_t> childIndex, bool enableCheck);
 			void InitializeAnchor(Anchor::EdgeFlags edges);
-			void UpdateAlignToParent();
+			void UpdateParentAlignment();
 			virtual bool DoPosInBounds(const Vector2i &pos) const;
 			Mat4 GetAbsolutePose(float x, float y) const;
 			Mat4 GetRelativePose(float x, float y) const;
@@ -424,16 +492,18 @@ export namespace pragma::gui {
 			bool IsFullyTransparent() const;
 			void UpdateVisibility();
 			void UpdateParentThink();
-			void UpdateAnchorTransform(bool positionOnly = false);
 			void UpdateAnchorOffsets(Anchor::EdgeFlags edges);
 			uint64_t m_index = std::numeric_limits<uint64_t>::max();
 			size_t m_lastThinkUpdateIndex = std::numeric_limits<size_t>::max();
 			uint32_t m_depth = 0;
 			StateFlags m_stateFlags = StateFlags::ShouldScissorBit;
+			Alignment m_horizontalAlignment = Alignment::None;
+			Alignment m_verticalAlignment = Alignment::None;
+			ElementStateFlags m_elementStateFlags = ElementStateFlags::None;
 			std::array<std::shared_ptr<void>, 4> m_userData;
 			std::unique_ptr<math::ScaledTransform> m_localRenderTransform = nullptr;
 			util::TSharedHandle<WIBase> m_handle {};
-			std::string m_class = "WIBase";
+			util::GString m_class;
 			std::string m_name;
 			std::unique_ptr<Mat4> m_rotationMatrix = nullptr;
 			std::optional<Anchor> m_anchor = {};
@@ -450,19 +520,11 @@ export namespace pragma::gui {
 			mutable WIHandle m_parent = {};
 			virtual void Render(const DrawInfo &drawInfo, DrawState &drawState, const Mat4 &matDraw, const Vector2 &scale = {1.f, 1.f}, uint32_t testStencilLevel = 0u, StencilPipeline stencilPipeline = StencilPipeline::Test);
 			void UpdateChildOrder(WIBase *child = nullptr);
-			template<class TElement>
-			WIHandle CreateChild()
-			{
-				TElement *pGUI = WGUI::GetInstance().Create<TElement>(this);
-				return pGUI->GetHandle();
-			}
 			void InitializeHandle();
 			void UpdateMouseInBounds(bool forceFalse = false);
 			void DoUpdateChildrenMouseInBounds(const Mat4 &parentPose, const Vector2 &cursorPos, bool ignoreVisibility, bool forceFalse);
 			void UpdateChildrenMouseInBounds(bool ignoreVisibility = false, bool forceFalse = false);
 			virtual void OnVisibilityChanged(bool bVisible);
-			WISkin *GetSkin();
-			void SetAutoAlignToParent(bool bX, bool bY, bool bReload);
 			virtual void OnChildAdded(WIBase *child);
 			virtual void OnChildRemoved(WIBase *child);
 			virtual void OnRemove();
@@ -471,6 +533,9 @@ export namespace pragma::gui {
 		  protected:
 			Vector2i m_pos {0, 0};
 			Vector2i m_size {0, 0};
+			Vector2i m_minSize {0, 0};
+			std::optional<int32_t> m_maxWidth {};
+			std::optional<int32_t> m_maxHeight {};
 		  private:
 			void UpdateThink();
 			void UpdateMouseInBounds(const Vector2 &relPos, bool forceFalse);
@@ -481,9 +546,12 @@ export namespace pragma::gui {
 			util::PBoolProperty m_bHasFocus = nullptr;
 			util::PVector2Property m_scale = nullptr;
 		  private:
-			std::vector<std::string> m_styleClasses;
+			std::vector<util::GString> m_styleClasses;
+			ElementStateFlags m_styledStatesMask = ElementStateFlags::None;
 			WISkin *m_skin = nullptr;
 			ChronoTimePoint m_clickStart;
+			std::vector<util::GString>::iterator FindStyleClass(std::string_view className);
+			std::vector<util::GString>::const_iterator FindStyleClass(std::string_view className) const;
 			static bool __wiJoystickCallback(prosper::Window &window, const platform::Joystick &joystick, uint32_t key, platform::KeyState state);
 			static bool __wiKeyCallback(prosper::Window &window, platform::Key key, int scanCode, platform::KeyState state, platform::Modifier mods);
 			static bool __wiCharCallback(prosper::Window &window, unsigned int c);
@@ -502,4 +570,5 @@ export namespace pragma::gui {
 export {
 	REGISTER_ENUM_FLAGS(pragma::gui::types::WIBase::StateFlags)
 	REGISTER_ENUM_FLAGS(pragma::gui::DrawInfo::Flags)
+	REGISTER_ENUM_FLAGS(pragma::gui::ElementStateFlags)
 }

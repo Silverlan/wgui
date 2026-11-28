@@ -33,16 +33,16 @@ void pragma::gui::types::BaseBox::OnChildSizeChanged(WIBase &child, const Vector
 	if(IsBackgroundElement(child))
 		return;
 	// Note: We mustn't update if the child is anchored, otherwise we end up in an infinite recursion!
-	if(HasBoxAlignedAnchor(&child))
+	if(HasAlignedAnchor(&child))
 		return;
 	SetSizeUpdateRequired(true);
 	ScheduleUpdate();
 }
 void pragma::gui::types::BaseBox::OnChildDeleted(WIBase &child)
 {
-	auto it = m_childMargins.find(&child);
-	if(it != m_childMargins.end())
-		m_childMargins.erase(it);
+	auto it = m_childLayout.find(&child);
+	if(it != m_childLayout.end())
+		m_childLayout.erase(it);
 	if(IsBackgroundElement(child))
 		return;
 	// We'll have to update whenever one of our children has been removed
@@ -67,8 +67,8 @@ void pragma::gui::types::BaseBox::UpdateNonAnchoredSize(const Vector2i &curSize,
 	if(size == curSize)
 		return;
 
-	auto xAnchor = HasHorizontalAnchor();
-	auto yAnchor = HasVerticalAnchor();
+	auto xAnchor = IsStretchedByAnchorX();
+	auto yAnchor = IsStretchedByAnchorY();
 
 	if(!xAnchor && !yAnchor)
 		UpdateSize(size);
@@ -84,17 +84,11 @@ bool pragma::gui::types::BaseBox::GetSkipSizeUpdateSchedule() const { return mat
 void pragma::gui::types::BaseBox::SetSizeUpdateRequired(bool set) { math::set_flag(m_boxStateFlags, BoxStateFlags::SizeUpdateRequired, set); }
 bool pragma::gui::types::BaseBox::GetSizeUpdateRequired() const { return math::is_flag_set(m_boxStateFlags, BoxStateFlags::SizeUpdateRequired); }
 
-bool pragma::gui::types::BaseBox::GetFixedWidth() const { return math::is_flag_set(m_boxStateFlags, BoxStateFlags::FixedWidth); }
-bool pragma::gui::types::BaseBox::GetFixedHeight() const { return math::is_flag_set(m_boxStateFlags, BoxStateFlags::FixedHeight); }
+bool pragma::gui::types::BaseBox::GetFixedWidth() const { return math::is_flag_set(m_boxStateFlags, BoxStateFlags::FixedWidth) || GetHorizontalAlignment() == Alignment::Fill; }
+bool pragma::gui::types::BaseBox::GetFixedHeight() const { return math::is_flag_set(m_boxStateFlags, BoxStateFlags::FixedHeight) || GetVerticalAlignment() == Alignment::Fill; }
 
 void pragma::gui::types::BaseBox::SetAutoSizeActivatedValue(bool set) { math::set_flag(m_boxStateFlags, BoxStateFlags::AutoSizeActivated, set); }
 bool pragma::gui::types::BaseBox::GetAutoSizeActivated() const { return math::is_flag_set(m_boxStateFlags, BoxStateFlags::AutoSizeActivated); }
-
-void pragma::gui::types::BaseBox::SetAutoFillWidth(bool set) { math::set_flag(m_boxStateFlags, BoxStateFlags::AutoFillWidth, set); }
-bool pragma::gui::types::BaseBox::GetAutoFillWidth() const { return math::is_flag_set(m_boxStateFlags, BoxStateFlags::AutoFillWidth); }
-
-void pragma::gui::types::BaseBox::SetAutoFillHeight(bool set) { math::set_flag(m_boxStateFlags, BoxStateFlags::AutoFillHeight, set); }
-bool pragma::gui::types::BaseBox::GetAutoFillHeight() const { return math::is_flag_set(m_boxStateFlags, BoxStateFlags::AutoFillHeight); }
 
 void pragma::gui::types::BaseBox::UpdateSize(const Vector2i &size)
 {
@@ -126,7 +120,6 @@ void pragma::gui::types::BaseBox::OnSizeChanged(const Vector2i &oldSize, ChangeS
 }
 
 void pragma::gui::types::BaseBox::SetFixedWidthValue(bool set) { math::set_flag(m_boxStateFlags, BoxStateFlags::FixedWidth, set); }
-
 void pragma::gui::types::BaseBox::SetFixedHeightValue(bool set) { math::set_flag(m_boxStateFlags, BoxStateFlags::FixedHeight, set); }
 
 void pragma::gui::types::BaseBox::SetFixedWidth(bool fixed)
@@ -176,32 +169,6 @@ void pragma::gui::types::BaseBox::SetAutoSizeActivated(bool activated, bool upda
 		SetAutoSizeToContents(m_autoSizeRestore->first, m_autoSizeRestore->second, updateImmediately);
 }
 
-// Auto-fill will stretch the children to fill out the size of the box.
-// Width auto-fill on a horizontal box will cause the last child to be stretched to the remaining width.
-// Height auto-fill on a horizontal box will cause all children to be stretched to the full height.
-// The behavior for vertical boxes is the same, but opposite.
-void pragma::gui::types::BaseBox::SetAutoFillContentsToWidth(bool autoFill)
-{
-	SetAutoFillWidth(autoFill);
-	if(autoFill)
-		SetFixedWidth(true);
-}
-
-void pragma::gui::types::BaseBox::SetAutoFillContentsToHeight(bool autoFill)
-{
-	SetAutoFillHeight(autoFill);
-	if(autoFill)
-		SetFixedHeight(true);
-}
-
-void pragma::gui::types::BaseBox::SetAutoFillContents(bool autoFill)
-{
-	SetAutoFillContentsToWidth(autoFill);
-	SetAutoFillContentsToHeight(autoFill);
-}
-
-void pragma::gui::types::BaseBox::SetAutoFillTarget(WIBase *el) { m_autoFillTarget = el ? el->GetHandle() : WIHandle{}; }
-
 void pragma::gui::types::BaseBox::SetSpacing(int32_t spacing)
 {
 	m_spacing = spacing;
@@ -215,35 +182,244 @@ void pragma::gui::types::BaseBox::SetPadding(int32_t left, int32_t top, int32_t 
 	SetSizeUpdateRequired(true);
 	ScheduleUpdate();
 }
+static constexpr uint8_t edge_to_index(pragma::gui::Edge edge)
+{
+	switch(edge) {
+	case pragma::gui::Edge::Left:
+		return 0;
+	case pragma::gui::Edge::Top:
+		return 1;
+	case pragma::gui::Edge::Right:
+		return 2;
+	case pragma::gui::Edge::Bottom:
+		return 3;
+	}
+	std::unreachable();
+	return 0;
+}
+void pragma::gui::types::BoxOffsets::Set(Edge edge, int32_t offset)
+{
+	switch(edge) {
+	case Edge::Left:
+		left = offset;
+		break;
+	case Edge::Top:
+		top = offset;
+		break;
+	case Edge::Right:
+		right = offset;
+		break;
+	case Edge::Bottom:
+		bottom = offset;
+		break;
+	}
+}
+int32_t pragma::gui::types::BoxOffsets::Get(Edge edge) const
+{
+	switch(edge) {
+	case Edge::Left:
+		return left;
+	case Edge::Top:
+		return top;
+	case Edge::Right:
+		return right;
+	case Edge::Bottom:
+		return bottom;
+	}
+	std::unreachable();
+	return 0;
+}
+void pragma::gui::types::BaseBox::SetPadding(Edge edge, int32_t padding)
+{
+	m_padding.Set(edge, padding);
+	SetSizeUpdateRequired(true);
+	ScheduleUpdate();
+}
+int32_t pragma::gui::types::BaseBox::GetPadding(Edge edge) const { return m_padding.Get(edge); }
 
 void pragma::gui::types::BaseBox::SetChildMargin(const WIBase &el, int32_t left, int32_t top, int32_t right, int32_t bottom)
 {
-	m_childMargins[&el] = {left, top, right, bottom};
+	m_childLayout[&el].margin = {left, top, right, bottom};
 	SetSizeUpdateRequired(true);
 	ScheduleUpdate();
 }
 
 pragma::gui::types::BoxOffsets pragma::gui::types::BaseBox::GetChildMargin(const WIBase &el) const
 {
-	auto it = m_childMargins.find(&el);
-	if(it != m_childMargins.end())
-		return it->second;
+	auto it = m_childLayout.find(&el);
+	if(it != m_childLayout.end())
+		return it->second.margin;
 	return BoxOffsets {0, 0, 0, 0};
 }
 
-pragma::gui::types::FlexBox::FlexBox(FlexDirection direction) : m_direction(direction)
+void pragma::gui::types::BaseBox::SetChildFlex(WIBase &el, float flex)
+{
+	auto *childFlexBox = dynamic_cast<BaseBox*>(&el);
+	if (childFlexBox) {
+		// If the child is also a flex-box, we need to flag them as fixed
+		if(IsHorizontalBox())
+			childFlexBox->SetFixedWidth(true);
+		if(IsVerticalBox())
+			childFlexBox->SetFixedHeight(true);
+	}
+	m_childLayout[&el].flex = flex;
+	SetSizeUpdateRequired(true);
+	ScheduleUpdate();
+}
+
+float pragma::gui::types::BaseBox::GetChildFlex(const WIBase &el) const
+{
+	auto it = m_childLayout.find(&el);
+	if(it != m_childLayout.end())
+		return it->second.flex;
+	return 0.0f;
+}
+
+pragma::gui::types::FlexBox::FlexBox()
 {
 	RegisterCallback<void>("OnContentsUpdated");
+	AddStyleClass("hbox");
+}
+
+void pragma::gui::types::FlexBox::SetFlexDirection(FlexDirection direction)
+{
+	if(direction == m_direction)
+		return;
+	m_direction = direction;
+	switch (direction) {
+	case FlexDirection::Horizontal:
+		RemoveStyleClass("vbox");
+		AddStyleClass("hbox");
+		break;
+	case FlexDirection::Vertical:
+		RemoveStyleClass("hbox");
+		AddStyleClass("vbox");
+		break;
+	}
+	ScheduleUpdate();
+	SetSizeUpdateRequired(true);
+	ScheduleUpdate();
 }
 
 bool pragma::gui::types::FlexBox::IsHorizontalBox() const { return m_direction == FlexDirection::Horizontal; }
 bool pragma::gui::types::FlexBox::IsVerticalBox() const { return m_direction == FlexDirection::Vertical; }
 
-bool pragma::gui::types::FlexBox::HasBoxAlignedAnchor(WIBase *el) const
+bool pragma::gui::types::FlexBox::HasAlignedAnchor(WIBase *el, FlexDirection flexDirection) const
 {
 	if(!el)
 		return false;
-	return IsHorizontalBox() ? el->HasHorizontalAnchor() : el->HasVerticalAnchor();
+	return (flexDirection == FlexDirection::Horizontal) ? el->IsStretchedByAnchorX() : el->IsStretchedByAnchorY();
+}
+bool pragma::gui::types::FlexBox::HasAlignedAnchor(WIBase *el) const { return HasAlignedAnchor(el, m_direction); }
+
+pragma::gui::types::FlexDirection pragma::gui::types::FlexBox::GetFlexDirection() const { return m_direction; }
+pragma::gui::types::FlexDirection pragma::gui::types::FlexBox::GetFlexCrossDirection() const
+{
+	switch (m_direction)
+	{
+	case FlexDirection::Horizontal:
+		return FlexDirection::Vertical;
+	case FlexDirection::Vertical:
+		return FlexDirection::Horizontal;
+	}
+	std::unreachable();
+	return {};
+}
+
+void pragma::gui::types::FlexBox::SetAlignItems(FlexAlign align)
+{
+	m_alignItems = align;
+	SetSizeUpdateRequired(true);
+	ScheduleUpdate();
+}
+
+void pragma::gui::types::FlexBox::SetJustifyContent(FlexJustify justify)
+{
+	m_justifyContent = justify;
+	SetSizeUpdateRequired(true);
+	ScheduleUpdate();
+}
+
+static std::optional<pragma::gui::types::FlexAlign> to_flex_align_enum(std::string_view alignStr)
+{
+	using namespace pragma::string::string_switch;
+	switch(hash(alignStr)) {
+	case "start"_:
+		return pragma::gui::types::FlexAlign::Start;
+	case "center"_:
+		return pragma::gui::types::FlexAlign::Center;
+	case "end"_:
+		return pragma::gui::types::FlexAlign::End;
+	case "stretch"_:
+		return pragma::gui::types::FlexAlign::Stretch;
+	}
+	return {};
+}
+
+static std::optional<pragma::gui::types::FlexJustify> to_flex_justify_enum(std::string_view alignStr)
+{
+	using namespace pragma::string::string_switch;
+	switch(hash(alignStr)) {
+	case "start"_:
+		return pragma::gui::types::FlexJustify::Start;
+	case "center"_:
+		return pragma::gui::types::FlexJustify::Center;
+	case "end"_:
+		return pragma::gui::types::FlexJustify::End;
+	case "spaceBetween"_:
+		return pragma::gui::types::FlexJustify::SpaceBetween;
+	case "spaceEvenly"_:
+		return pragma::gui::types::FlexJustify::SpaceEvenly;
+	}
+	return {};
+}
+
+void pragma::gui::types::FlexBox::ApplyStyle(Style &style)
+{
+	if (style.FindProperty("width"))
+		SetFixedWidth(true);
+	if (style.FindProperty("height"))
+		SetFixedHeight(true);
+	if (auto alignItems = style.GetPropertyValue<udm::String>("alignItems"); alignItems)
+	{
+		if (auto flexAlignEnum = to_flex_align_enum(*alignItems); flexAlignEnum)
+			SetAlignItems(*flexAlignEnum);
+		else
+			style.LogInvalidProperty("alignItems");
+	}
+	if (auto justifyContent = style.GetPropertyValue<udm::String>("justifyContent"); justifyContent)
+	{
+		if (auto justifyContentEnum = to_flex_justify_enum(*justifyContent); justifyContentEnum)
+			SetJustifyContent(*justifyContentEnum);
+		else
+			style.LogInvalidProperty("justifyContent");
+	}
+
+	if (auto paddingProp = style.FindProperty("padding"); paddingProp)
+	{
+		auto padding = paddingProp->UnpackSpacing();
+		SetPadding(padding[0], padding[1], padding[2], padding[3]);
+	}
+
+	if(auto paddingX = style.GetPropertyValue<udm::Int32>("paddingX"); paddingX) {
+		SetPadding(Edge::Left, *paddingX);
+		SetPadding(Edge::Right, *paddingX);
+	}
+	if(auto paddingY = style.GetPropertyValue<udm::Int32>("paddingY"); paddingY) {
+		SetPadding(Edge::Top, *paddingY);
+		SetPadding(Edge::Bottom, *paddingY);
+	}
+	if(auto paddingLeft = style.GetPropertyValue<udm::Int32>("paddingLeft"); paddingLeft)
+		SetPadding(Edge::Left, *paddingLeft);
+	if(auto paddingRight = style.GetPropertyValue<udm::Int32>("paddingRight"); paddingRight)
+		SetPadding(Edge::Right, *paddingRight);
+	if(auto paddingTop = style.GetPropertyValue<udm::Int32>("paddingTop"); paddingTop)
+		SetPadding(Edge::Top, *paddingTop);
+	if(auto paddingBottom = style.GetPropertyValue<udm::Int32>("paddingBottom"); paddingBottom)
+		SetPadding(Edge::Bottom, *paddingBottom);
+
+	if (auto spacing = style.GetPropertyValue<udm::Int32>("spacing"); spacing)
+		SetSpacing(*spacing);
 }
 
 void pragma::gui::types::FlexBox::DoUpdate()
@@ -251,135 +427,173 @@ void pragma::gui::types::FlexBox::DoUpdate()
 	auto size = GetSize();
 	const auto &padding = GetPadding();
 	auto spacing = GetSpacing();
-
 	auto isHoriz = IsHorizontalBox();
 
-	auto mainPos = isHoriz ? padding.left : padding.top;
-	auto crossMax = isHoriz ? padding.top : padding.left;
-	auto isFirstChild = true;
+	auto mainPaddingStart = isHoriz ? padding.left : padding.top;
+	auto mainPaddingEnd = isHoriz ? padding.right : padding.bottom;
+	auto crossPaddingStart = isHoriz ? padding.top : padding.left;
+	auto crossPaddingEnd = isHoriz ? padding.bottom : padding.right;
 
-	int32_t lastChildIdx = -1;
-	int32_t autoFillChildIdx = -1;
+	float totalFlex = 0.0f;
+	int32_t totalRigidMainSize = mainPaddingStart + mainPaddingEnd;
+	int32_t crossMax = 0;
 
 	auto &children = *GetChildren();
+	std::vector<WIBase *> layoutChildren;
+	layoutChildren.reserve(children.size());
+
 	for(size_t i = 0; i < children.size(); ++i) {
 		auto &hChild = children[i];
 		if(!hChild.IsValid() || !hChild->IsSelfVisible() || IsBackgroundElement(*hChild.get()))
 			continue;
-		auto *child = hChild.get();
-		auto margin = GetChildMargin(*child);
 
-		if(!isFirstChild)
-			mainPos += spacing;
+		auto *child = hChild.get();
+		layoutChildren.push_back(child);
+
+		auto margin = GetChildMargin(*child);
+		float flex = GetChildFlex(*child);
 
 		auto mainMarginStart = isHoriz ? margin.left : margin.top;
 		auto mainMarginEnd = isHoriz ? margin.right : margin.bottom;
 		auto crossMarginStart = isHoriz ? margin.top : margin.left;
 		auto crossMarginEnd = isHoriz ? margin.bottom : margin.right;
 
-		mainPos += mainMarginStart;
+		int32_t childMainSize = isHoriz ? child->GetWidth() : child->GetHeight();
+		int32_t childCrossSize = isHoriz ? child->GetHeight() : child->GetWidth();
 
-		if (isHoriz) {
-			child->ApplyX(mainPos);
-			child->ApplyY(padding.top + margin.top);
-		} else {
-			child->ApplyY(mainPos);
-			child->ApplyX(padding.left + margin.left);
+		if(flex > 0.0f) {
+			totalFlex += flex;
+			totalRigidMainSize += mainMarginStart + mainMarginEnd;
 		}
-
-		auto autoFillCross = isHoriz ? GetAutoFillHeight() : GetAutoFillWidth();
-		if(autoFillCross && !HasBoxAlignedAnchor(child)) {
-			auto targetCross = (isHoriz ? size.y : size.x) - (isHoriz ? (padding.top + padding.bottom) : (padding.left + padding.right)) - crossMarginStart - crossMarginEnd;
-			if(isHoriz)
-				child->ApplyHeight(std::max(targetCross, 0));
-			else
-				child->ApplyWidth(std::max(targetCross, 0));
-		}
-
-		mainPos += (isHoriz ? child->GetWidth() : child->GetHeight()) + mainMarginEnd;
-
-		auto childCrossEnd = isHoriz ? child->GetBottom() : child->GetRight();
-		crossMax = std::max(crossMax, childCrossEnd + crossMarginEnd);
-
-		lastChildIdx = i;
-		isFirstChild = false;
-		if(child == m_autoFillTarget.get())
-			autoFillChildIdx = i;
-	}
-
-	if(autoFillChildIdx == -1)
-		autoFillChildIdx = lastChildIdx;
-
-	auto curSize = size;
-	auto isFixedMain = isHoriz ? GetFixedWidth() : GetFixedHeight();
-	auto isAutoFillMain = isHoriz ? GetAutoFillWidth() : GetAutoFillHeight();
-
-	auto mainPaddingStart = isHoriz ? padding.left : padding.top;
-	auto mainPaddingEnd = isHoriz ? padding.right : padding.bottom;
-
-	if(!isFixedMain) {
-		auto finalMainSize = isFirstChild ? (mainPaddingStart + mainPaddingEnd) : (mainPos + mainPaddingEnd);
-		if(isHoriz)
-			size.x = finalMainSize;
 		else
-			size.y = finalMainSize;
+			totalRigidMainSize += mainMarginStart + childMainSize + mainMarginEnd;
+
+		crossMax = std::max(crossMax, childCrossSize + crossMarginStart + crossMarginEnd);
 	}
-	else if(isAutoFillMain && autoFillChildIdx >= 0 && !HasBoxAlignedAnchor(children[autoFillChildIdx].get())) {
-		auto &afChild = children[autoFillChildIdx];
-		auto afMargin = GetChildMargin(*afChild);
-		auto afMarginEnd = isHoriz ? afMargin.right : afMargin.bottom;
 
-		int32_t widthOrHeight;
-		int32_t sizeAdd = 0;
+	if(layoutChildren.size() > 1)
+		totalRigidMainSize += static_cast<int32_t>(layoutChildren.size() - 1) * spacing;
 
-		if(afChild.get() == children[lastChildIdx].get()) {
-			auto afStart = isHoriz ? afChild->GetLeft() : afChild->GetTop();
-			widthOrHeight = (isHoriz ? size.x : size.y) - afStart - mainPaddingEnd - afMarginEnd;
+	auto isFixedMain = isHoriz ? GetFixedWidth() : GetFixedHeight();
+	auto isFixedCross = isHoriz ? GetFixedHeight() : GetFixedWidth();
+
+	auto minSize = isHoriz ? GetMinWidth() : GetMinHeight();
+	auto minCrossSize = isHoriz ? GetMinHeight() : GetMinWidth();
+	auto maxSize = isHoriz ? GetMaxWidth() : GetMaxHeight();
+	auto maxCrossSize = isHoriz ? GetMaxHeight() : GetMaxWidth();
+	if(!maxSize)
+		maxSize = std::numeric_limits<int32_t>::max();
+	if(!maxCrossSize)
+		maxCrossSize = std::numeric_limits<int32_t>::max();
+
+	totalRigidMainSize = math::clamp(totalRigidMainSize, minSize, *maxSize);
+	int32_t targetMainSize = isFixedMain ? (isHoriz ? size.x : size.y) : totalRigidMainSize;
+	int32_t targetCrossSize = isFixedCross ? (isHoriz ? size.y : size.x) : (crossMax + crossPaddingStart + crossPaddingEnd);
+	targetMainSize = math::clamp(targetMainSize, minSize, *maxSize);
+	targetCrossSize = math::clamp(targetCrossSize, minCrossSize, *maxCrossSize);
+
+	int32_t remainingMainSpace = std::max(0, targetMainSize - totalRigidMainSize);
+	int32_t currentMainPos = mainPaddingStart;
+	int32_t crossSpace = targetCrossSize - crossPaddingStart - crossPaddingEnd;
+
+	// Justify-content
+	auto dynamicSpacing = spacing;
+
+	if(remainingMainSpace > 0 && totalFlex == 0.0f) {
+		switch(m_justifyContent) {
+		case FlexJustify::Start:
+			break; // Default behavior
+		case FlexJustify::End:
+			currentMainPos += remainingMainSpace;
+			break;
+		case FlexJustify::Center:
+			currentMainPos += remainingMainSpace / 2;
+			break;
+		case FlexJustify::SpaceBetween:
+			if(layoutChildren.size() > 1)
+				dynamicSpacing = spacing + (remainingMainSpace / (layoutChildren.size() - 1));
+			break;
+		case FlexJustify::SpaceEvenly:
+			if(!layoutChildren.empty()) {
+				int32_t space = remainingMainSpace / (layoutChildren.size() + 1);
+				currentMainPos += space;
+				dynamicSpacing = spacing + space;
+			}
+			break;
+		}
+	}
+	//
+
+	for(auto *child : layoutChildren) {
+		auto margin = GetChildMargin(*child);
+		float flex = GetChildFlex(*child);
+
+		auto mainMarginStart = isHoriz ? margin.left : margin.top;
+		auto mainMarginEnd = isHoriz ? margin.right : margin.bottom;
+		auto crossMarginStart = isHoriz ? margin.top : margin.left;
+		auto crossMarginEnd = isHoriz ? margin.bottom : margin.right;
+
+		currentMainPos += mainMarginStart;
+
+		int32_t childMainSize = isHoriz ? child->GetWidth() : child->GetHeight();
+		if(flex > 0.0f) {
+			float flexShare = flex / totalFlex;
+			childMainSize = static_cast<int32_t>(remainingMainSpace * flexShare);
+			if(isHoriz)
+				child->ApplyWidth(childMainSize);
+			else
+				child->ApplyHeight(childMainSize);
+		}
+
+		int32_t childCrossSize = isHoriz ? child->GetHeight() : child->GetWidth();
+		int32_t crossPos = crossPaddingStart + crossMarginStart;
+
+		if(!HasAlignedAnchor(child, GetFlexCrossDirection())) {
+			if(m_alignItems == FlexAlign::Stretch) {
+				childCrossSize = std::max(0, crossSpace - crossMarginStart - crossMarginEnd);
+				if(isHoriz)
+					child->ApplyHeight(childCrossSize);
+				else
+					child->ApplyWidth(childCrossSize);
+				child->Update();
+			}
+			else if(m_alignItems == FlexAlign::Center)
+				crossPos = crossPaddingStart + (crossSpace / 2) - (childCrossSize / 2);
+			else if(m_alignItems == FlexAlign::End)
+				crossPos = crossPaddingStart + crossSpace - crossMarginEnd - childCrossSize;
+		}
+
+		if(isHoriz) {
+			child->ApplyX(currentMainPos);
+			child->ApplyY(crossPos);
 		}
 		else {
-			auto *lChild = children[lastChildIdx].get();
-			auto lMargin = GetChildMargin(*lChild);
-			auto lMarginEnd = isHoriz ? lMargin.right : lMargin.bottom;
-			auto lEnd = isHoriz ? lChild->GetRight() : lChild->GetBottom();
-
-			sizeAdd = (isHoriz ? size.x : size.y) - lEnd - mainPaddingEnd - lMarginEnd;
-			widthOrHeight = (isHoriz ? afChild->GetWidth() : afChild->GetHeight()) + sizeAdd;
+			child->ApplyY(currentMainPos);
+			child->ApplyX(crossPos);
 		}
 
-		if(isHoriz)
-			afChild->ApplyWidth(std::max(widthOrHeight, 0));
-		else
-			afChild->ApplyHeight(std::max(widthOrHeight, 0));
-		afChild->Update();
-
-		if(sizeAdd != 0) {
-			for(size_t i = autoFillChildIdx + 1; i < children.size(); ++i) {
-				auto *child = children[i].get();
-				if(child->IsSelfVisible() && !IsBackgroundElement(*child)) {
-					if(isHoriz)
-						child->ApplyX(child->GetX() + sizeAdd);
-					else
-						child->ApplyY(child->GetY() + sizeAdd);
-				}
-			}
-		}
+		currentMainPos += childMainSize + mainMarginEnd + dynamicSpacing;
 	}
 
 	if(GetSizeUpdateRequired()) {
-		auto isFixedCross = isHoriz ? GetFixedHeight() : GetFixedWidth();
-		auto crossPaddingEnd = isHoriz ? padding.bottom : padding.right;
-
+		auto finalSize = size;
+		if(!isFixedMain) {
+			if(isHoriz)
+				finalSize.x = targetMainSize;
+			else
+				finalSize.y = targetMainSize;
+		}
 		if(!isFixedCross) {
 			if(isHoriz)
-				size.y = crossMax + crossPaddingEnd;
+				finalSize.y = targetCrossSize;
 			else
-				size.x = crossMax + crossPaddingEnd;
+				finalSize.x = targetCrossSize;
 		}
 
-		size.x = std::max(size.x, 0);
-		size.y = std::max(size.y, 0);
+		finalSize.x = std::max(finalSize.x, 0);
+		finalSize.y = std::max(finalSize.y, 0);
 
-		UpdateNonAnchoredSize(curSize, size);
+		UpdateNonAnchoredSize(size, finalSize);
 		CallCallbacks("OnContentsUpdated");
 		SetSizeUpdateRequired(false);
 	}
