@@ -7,6 +7,17 @@ export import :skin;
 export import pragma.udm;
 export import pragma.util;
 
+#ifdef WINDOWS_CLANG_COMPILER_FIX
+// Normally defined in pragma.util:global_string_table
+// but we have to define it here for now due to a linker bug on Windows
+export {
+	template<>
+	struct std::hash<pragma::util::GString> {
+		std::size_t operator()(const pragma::util::GString &k) const { return std::hash<std::string>()(k.c_str()); }
+	};
+}
+#endif
+
 namespace pragma::gui {
 	using JsonData = const void*;
 
