@@ -122,6 +122,8 @@ void pragma::gui::types::BaseBox::OnSizeChanged(const Vector2i &oldSize, ChangeS
 void pragma::gui::types::BaseBox::SetFixedWidthValue(bool set) { math::set_flag(m_boxStateFlags, BoxStateFlags::FixedWidth, set); }
 void pragma::gui::types::BaseBox::SetFixedHeightValue(bool set) { math::set_flag(m_boxStateFlags, BoxStateFlags::FixedHeight, set); }
 
+void pragma::gui::types::BaseBox::SizeToContents(bool x, bool y, ChangeSource changeSource) { ScheduleUpdate(); }
+
 void pragma::gui::types::BaseBox::SetFixedWidth(bool fixed)
 {
 	auto size = GetSize();
@@ -424,6 +426,9 @@ void pragma::gui::types::FlexBox::ApplyStyle(Style &style)
 
 void pragma::gui::types::FlexBox::DoUpdate()
 {
+	if (math::is_flag_set(m_boxStateFlags, BoxStateFlags::IsUpdating))
+		return;
+	math::set_flag(m_boxStateFlags, BoxStateFlags::IsUpdating);
 	auto size = GetSize();
 	const auto &padding = GetPadding();
 	auto spacing = GetSpacing();
@@ -597,4 +602,5 @@ void pragma::gui::types::FlexBox::DoUpdate()
 		CallCallbacks("OnContentsUpdated");
 		SetSizeUpdateRequired(false);
 	}
+	math::set_flag(m_boxStateFlags, BoxStateFlags::IsUpdating, false);
 }

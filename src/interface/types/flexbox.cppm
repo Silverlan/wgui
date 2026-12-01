@@ -30,6 +30,7 @@ export namespace pragma::gui::types {
 			FixedWidth = SizeUpdateRequired << 1,
 			FixedHeight = FixedWidth << 1,
 			AutoSizeActivated = FixedHeight << 1,
+			IsUpdating = AutoSizeActivated << 1,
 		};
 
 		BaseBox();
@@ -37,6 +38,7 @@ export namespace pragma::gui::types {
 		void Initialize() override;
 
 		bool IsBackgroundElement(const WIBase &el) const;
+		void SizeToContents(bool x = true, bool y = true, ChangeSource changeSource = ChangeSource::Content) override;
 
 		void SetSpacing(int32_t spacing);
 		int32_t GetSpacing() const { return m_spacing; }
