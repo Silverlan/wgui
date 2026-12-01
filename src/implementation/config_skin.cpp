@@ -11,6 +11,7 @@ import :config_skin;
 
 struct pragma::gui::Style::PropertyMap {
 	string::OrderedStringMap<glz::generic_u64> properties;
+	bool hasStateDescendants = false;
 };
 
 pragma::gui::Style::Style() : propertyMap {std::make_unique<PropertyMap>()} {}
@@ -143,6 +144,7 @@ namespace pragma::gui
 		std::unreachable();
 	}
 
+	using JsonMaterialMap = std::unordered_map<std::string, glz::generic_u64>;
 	class JsonSkinBase {
 	public:
 		struct Settings {
@@ -161,11 +163,16 @@ namespace pragma::gui
 		const std::unordered_map<util::GString, ConfigSkin::StyleClassState> &GetStyleClassStates() const { return m_styleClassStates; }
 	  protected:
 		JsonSkinClass m_rootClass;
-		std::unordered_map<std::string, glz::generic_u64> m_constants;
+		std::unique_ptr<JsonSkinClass> m_unresolvedRootClass; // merged with bases, with $ variables still unresolved
+		std::unordered_map<std::string, glz::generic_u64> m_rawConstants; // Unresolved
+		std::unordered_map<std::string, glz::generic_u64> m_constants; // Constants with resolved variables
+
 		mutable std::unordered_map<types::WIBase*, udm::PProperty> m_cacheData;
-		std::unordered_map<std::string_view, std::shared_ptr<material::Material>> m_materials;
+		JsonMaterialMap m_rawMaterials;
+		std::unordered_map<std::string, std::shared_ptr<material::Material>> m_materials;
 		mutable std::unordered_map<util::GString, ConfigSkin::StyleClassState> m_styleClassStates;
 
+		void ResolveConstants();
 		void ParseConstants(const glz::generic_u64 &j);
 		void ParseFonts(const glz::generic_u64 &j);
 		void ParseClass(const glz::generic_u64 &j, JsonSkinClass &outClass, bool rootLevel = false);
@@ -173,7 +180,9 @@ namespace pragma::gui
 		void ResolveVariables(JsonSkinClass &cl);
 		void ResolveVariables(string::StringMap<glz::generic_u64> &properties);
 		void ResolveMixins(JsonSkinClass &target, const JsonSkinClass &root);
-		void GenerateMaterials(const glz::generic_u64 &j);
+		void ParseMaterials(const glz::generic_u64 &theme);
+		JsonMaterialMap ResolveMaterials() const;
+		void GenerateMaterials(const JsonMaterialMap &materials);
 		void MergeBaseSkin(const JsonSkinClass &baseRoot, JsonSkinClass &cl);
 	};
 
@@ -309,7 +318,26 @@ void pragma::gui::ConfigSkin::Release(types::WIBase &el)
 	WISkin::Release(el);
 	m_baseJsonSkin->ClearCache(el);
 }
-void pragma::gui::ConfigSkin::Initialize(types::WIBase &el, Style &style) { ApplyStyle(el, style); }
+void pragma::gui::ConfigSkin::Initialize(types::WIBase &el, Style &style)
+{
+	ApplyStyle(el, style);
+	if(!style.propertyMap->hasStateDescendants)
+		return;
+
+	// This style has a descendant definition for a state (e.g. on hover -> style a descendant).
+	// These need to be handled separately.
+	std::function<void(types::WIBase &)> restyle = [this, &restyle](types::WIBase &parent) {
+		for(auto &hChild : *parent.GetChildren()) {
+			if(!hChild.IsValid())
+				continue;
+			auto &child = *hChild;
+			if(auto childStyle = ComputeStyle(child); childStyle)
+				ApplyStyle(child, *childStyle);
+			restyle(child);
+		}
+	};
+	restyle(el);
+}
 std::optional<pragma::gui::Style> pragma::gui::ConfigSkin::ComputeStyle(types::WIBase &el) const { return m_baseJsonSkin->ComputeStyle(el); }
 udm::Element *pragma::gui::ConfigSkin::GetCacheData(types::WIBase &el, bool init) const { return m_baseJsonSkin->GetCacheData(el, init); }
 void pragma::gui::ConfigSkin::Initialize(StyleProperty &rootStyle, const udm::PropertyWrapper &data) {}
@@ -455,6 +483,48 @@ static void resolve_property(const std::unordered_map<std::string, glz::generic_
 	}
 }
 
+static const glz::generic_u64 *resolve_material_inheritance(const pragma::gui::JsonMaterialMap &raw, const std::string &name, pragma::gui::JsonMaterialMap &resolved, std::unordered_set<std::string> &visiting)
+{
+	if(auto it = resolved.find(name); it != resolved.end())
+		return &it->second;
+	auto itRaw = raw.find(name);
+	if(itRaw == raw.end() || !itRaw->second.is_object())
+		return nullptr;
+	if(!visiting.insert(name).second)
+		return nullptr; // inherited from multiple times
+
+	auto mat = itRaw->second;
+	if(mat.contains("inherits") && mat["inherits"].is_string()) {
+		auto baseName = mat["inherits"].get_string();
+		if(auto *base = resolve_material_inheritance(raw, baseName, resolved, visiting)) {
+			auto merged = *base;
+			merge_json_object(mat, merged);
+			mat = std::move(merged);
+		}
+	}
+	visiting.erase(name);
+	return &resolved.emplace(name, std::move(mat)).first->second;
+}
+
+void pragma::gui::JsonSkinBase::ParseMaterials(const glz::generic_u64 &theme)
+{
+	if(!theme.contains("materials") || !theme["materials"].is_object())
+		return;
+	for(const auto &[key, val] : theme["materials"].get_object())
+		m_rawMaterials[key] = val;
+}
+
+pragma::gui::JsonMaterialMap pragma::gui::JsonSkinBase::ResolveMaterials() const
+{
+	JsonMaterialMap resolved;
+	std::unordered_set<std::string> visiting;
+	for(const auto &[key, mat] : m_rawMaterials)
+		resolve_material_inheritance(m_rawMaterials, key, resolved, visiting);
+	for(auto &[key, mat] : resolved)
+		resolve_property(m_constants, mat); // m_constants must already be resolved
+	return resolved;
+}
+
 static std::string get_material_identifier(std::string_view id)
 {
 	return "__gui_" +pragma::string::get_lower(std::string{id});
@@ -467,72 +537,56 @@ void pragma::gui::JsonSkinBase::Load(Settings &settings)
 	// Note: Make sure to skip these in "ParseClass" when adding new root blocks
 	if(j.contains("theme")) {
 		auto theme = j["theme"];
-
-		if (theme.contains("inherits"))
-		{
+		if(theme.contains("inherits")) {
 			auto inherits = theme["inherits"];
-			if (inherits.is_string())
-			{
+			if(inherits.is_string()) {
 				auto baseTheme = inherits.get_string();
 				auto *skin = WGUI::GetInstance().GetSkin(baseTheme);
-				if (!skin)
+				if(!skin)
 					skin = WGUI::GetInstance().LoadSkin(baseTheme);
-				baseSkin = dynamic_cast<ConfigSkin*>(skin);
+				baseSkin = dynamic_cast<ConfigSkin *>(skin);
 			}
 		}
-
 		ParseConstants(theme);
+		ParseMaterials(theme);
 	}
 
 	ParseClass(j, m_rootClass, true);
 
 	if(baseSkin) {
 		auto *baseJsonSkin = baseSkin->GetBaseJsonSkin();
-		for(const auto &[k, v] : baseJsonSkin->m_constants)
-			m_constants.insert({k, v});
-		MergeBaseSkin(baseJsonSkin->m_rootClass, m_rootClass);
-	}
+		for(const auto &[k, v] : baseJsonSkin->m_rawConstants)
+			m_rawConstants.insert({k, v}); // Does not overwrite
 
-	if(j.contains("theme")) {
-		auto &theme = j["theme"];
-		if(theme.contains("materials") && theme["materials"].is_object()) {
-			for(const auto &[key, val] : theme["materials"].get_object()) {
-				auto materialName = get_material_identifier(key);
-				m_constants[key] = materialName;
+		if(baseJsonSkin->m_unresolvedRootClass)
+			MergeBaseSkin(*baseJsonSkin->m_unresolvedRootClass, m_rootClass);
+
+		for(const auto &[key, baseMat] : baseJsonSkin->m_rawMaterials) {
+			auto it = m_rawMaterials.find(key);
+			if(it == m_rawMaterials.end()) {
+				m_rawMaterials.insert({key, baseMat});
+				continue;
 			}
+
+			// Both themes define this material, we need to merge
+			if(!baseMat.is_object() || !it->second.is_object())
+				continue;
+			auto merged = baseMat;
+			merge_json_object(it->second, merged);
+			it->second = std::move(merged);
 		}
 	}
+
+	for(const auto &[key, mat] : m_rawMaterials)
+		m_rawConstants[key] = get_material_identifier(key);
+
+	ResolveConstants();
+
+	ResolveMixins(m_rootClass, m_rootClass);
+	m_unresolvedRootClass.reset(m_rootClass.Copy());
 
 	ResolveVariables(m_rootClass);
-	if(j.contains("theme")) {
-		auto &theme = j["theme"];
-		if(theme.contains("materials")) {
-			auto &materials = theme["materials"];
-			if(materials.is_object()) {
-				auto &o = materials.get_object();
-				for(auto &[key, mat] : o) {
-					if(!mat.is_object())
-						continue;
-					if(mat.contains("inherits")) {
-						auto inherits = mat["inherits"];
-						if(inherits.is_string()) {
-							auto strInherits = inherits.get_string();
-							if(materials.contains(strInherits)) {
-								// Merge
-								auto cpy = materials[strInherits];
-								merge_json_object(mat, cpy);
-								mat = cpy;
-							}
-						}
-					}
-					resolve_property(m_constants, mat);
-				}
-			}
-		}
-	}
-	ResolveMixins(m_rootClass, m_rootClass);
-	if(j.contains("theme"))
-		GenerateMaterials(j["theme"]);
+	GenerateMaterials(ResolveMaterials());
 }
 
 udm::Element *pragma::gui::JsonSkinBase::GetCacheData(types::WIBase &el, bool init) const
@@ -551,18 +605,21 @@ void pragma::gui::JsonSkinBase::ParseConstants(const glz::generic_u64 &j)
 {
 	if(j.contains("constants") && j["constants"].is_object()) {
 		for(const auto &[key, val] : j["constants"].get_object())
-			m_constants[key] = val;
-
-		for(auto &[key, val] : m_constants)
-			resolve_property(m_constants, val);
+			m_rawConstants[key] = val;
 	}
 }
 
-void pragma::gui::JsonSkinBase::GenerateMaterials(const glz::generic_u64 &j)
+void pragma::gui::JsonSkinBase::ResolveConstants()
 {
-	if(!j.contains("materials") || !j["materials"].is_object())
-		return;
-	for(const auto &[key, val] : j["materials"].get_object()) {
+	m_constants = m_rawConstants;
+	for(auto &[key, val] : m_constants)
+		resolve_property(m_constants, val);
+}
+
+void pragma::gui::JsonSkinBase::GenerateMaterials(const JsonMaterialMap &materials)
+{
+	m_materials.clear();
+	for(const auto &[key, val] : materials) {
 		auto materialName = get_material_identifier(key);
 		auto udmData = udm::Data::Create();
 		auto assetData = udmData->GetAssetData();
@@ -783,6 +840,23 @@ static std::string_view get_state_name(pragma::gui::ElementStateFlags state)
 	return "";
 }
 
+static std::vector<std::string_view> get_active_state_names(pragma::gui::types::WIBase &el)
+{
+	std::vector<std::string_view> states;
+	if(el.GetElementStateFlags() == pragma::gui::ElementStateFlags::None)
+		return states;
+	auto flag = pragma::gui::ElementStateFlags::First;
+	while(pragma::math::to_integral(flag) <= pragma::math::to_integral(pragma::gui::ElementStateFlags::Last)) {
+		if(el.IsElementStateEnabled(flag)) {
+			auto name = get_state_name(flag);
+			if(!name.empty())
+				states.push_back(name);
+		}
+		flag = static_cast<pragma::gui::ElementStateFlags>(pragma::math::to_integral(flag) << 1);
+	}
+	return states;
+}
+
 static void collect_active_states(const pragma::gui::JsonSkinClass &cl, const std::vector<std::string_view> &currentStates,
 	std::vector<std::string_view> &consumed, std::vector<std::pair<pragma::gui::JsonSkinClass *, size_t>> &outStates)
 {
@@ -818,6 +892,15 @@ static void update_styled_states_mask(const pragma::gui::JsonSkinClass &cl, prag
 	}
 }
 
+static bool has_state_descendants(const pragma::gui::JsonSkinClass &cl)
+{
+	for(auto &[name, state] : cl.states) {
+		if(!state->descendants.empty() || has_state_descendants(*state))
+			return true;
+	}
+	return false;
+}
+
 std::optional<pragma::gui::Style> pragma::gui::JsonSkinBase::ComputeStyle(types::WIBase &el) const
 {
 	std::vector<types::WIBase *> els;
@@ -833,6 +916,20 @@ std::optional<pragma::gui::Style> pragma::gui::JsonSkinBase::ComputeStyle(types:
 		auto numClasses = classes.size();
 		for(size_t i = 0; i < numClasses; ++i) // Note: Loop modifies 'classes'
 			find_skin_classes(el_iter, classes[i].skinClass->descendants, classes, m_styleClassStates, classes[i].specificity);
+
+		if(el_iter == &el)
+			continue;
+		auto ancestorStates = get_active_state_names(*el_iter);
+		if(ancestorStates.empty())
+			continue;
+		auto numMatched = classes.size();
+		for(auto i = numClasses; i < numMatched; ++i) {
+			std::vector<std::string_view> consumed;
+			std::vector<std::pair<JsonSkinClass *, size_t>> matches;
+			collect_active_states(*classes[i].skinClass, ancestorStates, consumed, matches);
+			for(auto &[state, depth] : matches)
+				classes.push_back({state, classes[i].specificity});
+		}
 	}
 
 	std::vector<SkinContext> elClassesContexts;
@@ -872,6 +969,8 @@ std::optional<pragma::gui::Style> pragma::gui::JsonSkinBase::ComputeStyle(types:
 
 	Style style;
 	for(auto *cl : elClasses) {
+		if(has_state_descendants(*cl))
+			style.propertyMap->hasStateDescendants = true;
 		// Base properties
 		for(const auto &[name, prop] : cl->properties)
 			style.propertyMap->properties[name] = prop;
