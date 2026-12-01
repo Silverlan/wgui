@@ -112,7 +112,7 @@ namespace pragma::gui {
 		std::optional<Color> GetColor() const;
 	};
 
-	struct Style {
+	export struct DLLWGUI Style {
 		struct PropertyMap;
 		Style();
 		Style(Style &&other);
