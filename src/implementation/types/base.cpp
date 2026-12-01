@@ -2109,14 +2109,16 @@ bool pragma::gui::types::WIBase::PosInBounds(const Vector2i &pos) const
 }
 bool pragma::gui::types::WIBase::DoPosInBounds(const Vector2i &pos) const
 {
-	const Vector2i &size = GetSize();
-	return (pos.x < 0 || pos.y < 0 || pos.x >= size.x || pos.y >= size.y) ? false : true;
+	Vector2i startPos, size;
+	GetVisibleBounds(startPos, size);
+	startPos -= GetPos();
+	auto endPos = startPos +size;
+	return pos.x >= startPos.x && pos.x < endPos.x && pos.y >= startPos.y && pos.y < endPos.y;
 }
 void pragma::gui::types::WIBase::Resize() { SetSize(GetSize()); }
 const pragma::util::PBoolProperty &pragma::gui::types::WIBase::GetMouseInBoundsProperty() const { return m_bMouseInBounds; }
 bool pragma::gui::types::WIBase::MouseInBounds() const
 {
-	auto &context = WGUI::GetInstance().GetContext();
 	auto *el = GetBaseRootElement();
 	auto cursorPos = el ? el->GetCursorPos() : Vector2 {};
 	return PosInBounds(static_cast<int>(cursorPos.x), static_cast<int>(cursorPos.y));
@@ -2133,10 +2135,10 @@ void pragma::gui::types::WIBase::AbsolutePosToRelative(Vector2 &pos) const
 void pragma::gui::types::WIBase::UpdateMouseInBounds(const Vector2 &relPos, bool forceFalse)
 {
 	bool old = *m_bMouseInBounds;
-	if(forceFalse)
-		*m_bMouseInBounds = false;
-	else
-		*m_bMouseInBounds = DoPosInBounds(relPos);
+	auto newInBounds = false;
+	if(!forceFalse)
+		newInBounds = DoPosInBounds(relPos);
+	*m_bMouseInBounds = newInBounds;
 	if(old == *m_bMouseInBounds)
 		return;
 	SetElementState(ElementStateFlags::Hover, *m_bMouseInBounds);
