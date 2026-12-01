@@ -33,7 +33,7 @@ namespace pragma::gui {
 	template<typename T> requires(is_json_type<T>)
 	T get_json_value(JsonData j);
 
-	template<typename T> requires(gui::is_valid_style_property_type<T>)
+	export template<typename T> requires(gui::is_valid_style_property_type<T>)
 	std::optional<T> get_property_value(JsonData j)
 	{
 		auto jtype = get_json_udm_type(j);
