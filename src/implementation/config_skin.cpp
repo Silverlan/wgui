@@ -124,15 +124,15 @@ namespace pragma::gui
 	}
 
 	template<>
-	udm::Boolean get_json_value<udm::Boolean>(JsonData jptr) { return get_generic_json_value<udm::Boolean>(jptr); }
+	DLLWGUI udm::Boolean get_json_value<udm::Boolean>(JsonData jptr) { return get_generic_json_value<udm::Boolean>(jptr); }
 	template<>
-	udm::Double get_json_value<udm::Double>(JsonData jptr) { return get_generic_json_value<udm::Double>(jptr); }
+	DLLWGUI udm::Double get_json_value<udm::Double>(JsonData jptr) { return get_generic_json_value<udm::Double>(jptr); }
 	template<>
-	udm::Int64 get_json_value<udm::Int64>(JsonData jptr) { return get_generic_json_value<udm::Int64>(jptr); }
+	DLLWGUI udm::Int64 get_json_value<udm::Int64>(JsonData jptr) { return get_generic_json_value<udm::Int64>(jptr); }
 	template<>
-	udm::String get_json_value<udm::String>(JsonData jptr) { return get_generic_json_value<udm::String>(jptr); }
+	DLLWGUI udm::String get_json_value<udm::String>(JsonData jptr) { return get_generic_json_value<udm::String>(jptr); }
 	template<>
-	udm::UInt64 get_json_value<udm::UInt64>(JsonData jptr) { return get_generic_json_value<udm::UInt64>(jptr); }
+	DLLWGUI udm::UInt64 get_json_value<udm::UInt64>(JsonData jptr) { return get_generic_json_value<udm::UInt64>(jptr); }
 
 	template<typename T> requires(is_json_type<T>)
 	T get_value(const glz::generic_u64 &j)
