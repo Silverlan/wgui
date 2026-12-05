@@ -14,6 +14,13 @@ void pragma::gui::types::BaseBox::Initialize()
 	SetAutoSizeToContents(true);
 }
 
+void pragma::gui::types::BaseBox::OnSkinApplied()
+{
+	WIBase::OnSkinApplied();
+	SetSizeUpdateRequired(true);
+	ScheduleUpdate();
+}
+
 void pragma::gui::types::BaseBox::OnChildAdded(WIBase *child)
 {
 	WIBase::OnChildAdded(child);
@@ -32,9 +39,9 @@ void pragma::gui::types::BaseBox::OnChildSizeChanged(WIBase &child, const Vector
 {
 	if(IsBackgroundElement(child))
 		return;
-	// Note: We mustn't update if the child is anchored, otherwise we end up in an infinite recursion!
-	if(HasAlignedAnchor(&child))
+	if(changedSource == ChangeSource::Layout && math::is_flag_set(m_boxStateFlags, BoxStateFlags::IsUpdating))
 		return;
+	if(HasAlignedAnchor(&child)) return;
 	SetSizeUpdateRequired(true);
 	ScheduleUpdate();
 }
@@ -51,10 +58,11 @@ void pragma::gui::types::BaseBox::OnChildDeleted(WIBase &child)
 }
 void pragma::gui::types::BaseBox::OnChildRemoved(WIBase *child)
 {
-	if(IsBackgroundElement(*child))
-		return;
+	m_childLayout.erase(child);
 	WIBase::OnChildRemoved(child);
-
+	if(child && IsBackgroundElement(*child))
+		return;
+	SetSizeUpdateRequired(true);
 	ScheduleUpdate();
 }
 
@@ -122,7 +130,11 @@ void pragma::gui::types::BaseBox::OnSizeChanged(const Vector2i &oldSize, ChangeS
 void pragma::gui::types::BaseBox::SetFixedWidthValue(bool set) { math::set_flag(m_boxStateFlags, BoxStateFlags::FixedWidth, set); }
 void pragma::gui::types::BaseBox::SetFixedHeightValue(bool set) { math::set_flag(m_boxStateFlags, BoxStateFlags::FixedHeight, set); }
 
-void pragma::gui::types::BaseBox::SizeToContents(bool x, bool y, ChangeSource changeSource) { ScheduleUpdate(); }
+void pragma::gui::types::BaseBox::SizeToContents(bool x, bool y, ChangeSource changeSource)
+{
+	SetSizeUpdateRequired(true);
+	ScheduleUpdate();
+}
 
 void pragma::gui::types::BaseBox::SetFixedWidth(bool fixed)
 {
@@ -426,6 +438,14 @@ void pragma::gui::types::FlexBox::ApplyStyle(Style &style)
 
 void pragma::gui::types::FlexBox::DoUpdate()
 {
+	for(auto &hChild : *GetChildren())
+	{
+		if(is_valid(hChild) && hChild->IsSelfVisible() && hChild->IsUpdateScheduled())
+			hChild->Update();
+	}
+
+	const auto sizeUpdateRequired = GetSizeUpdateRequired();
+	SetSizeUpdateRequired(false);
 	if (math::is_flag_set(m_boxStateFlags, BoxStateFlags::IsUpdating))
 		return;
 	math::set_flag(m_boxStateFlags, BoxStateFlags::IsUpdating);
@@ -580,7 +600,7 @@ void pragma::gui::types::FlexBox::DoUpdate()
 		currentMainPos += childMainSize + mainMarginEnd + dynamicSpacing;
 	}
 
-	if(GetSizeUpdateRequired()) {
+	if(sizeUpdateRequired) {
 		auto finalSize = size;
 		if(!isFixedMain) {
 			if(isHoriz)

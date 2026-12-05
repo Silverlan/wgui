@@ -392,33 +392,6 @@ void pragma::gui::WGUI::Think(const std::shared_ptr<prosper::IPrimaryCommandBuff
 		m_removeQueue.pop();
 	}
 
-	if(m_bGUIUpdateRequired) {
-		m_bGUIUpdateRequired = false;
-
-		while(!m_updateQueue.empty()) {
-			auto updateInfo = m_updateQueue.top();
-			m_updateQueue.pop();
-			auto &hEl = updateInfo.element;
-			m_currentUpdateDepth = updateInfo.depth;
-			if(hEl.valid()) {
-				auto *el = const_cast<types::WIBase *>(hEl.get());
-				if(updateInfo.element.valid() && math::is_flag_set(updateInfo.element->m_stateFlags, types::WIBase::StateFlags::UpdateScheduledBit)) {
-					auto &el = *updateInfo.element;
-					if(el.IsVisible() || el.ShouldThinkIfInvisible()) {
-						el.m_lastThinkUpdateIndex = m_thinkIndex;
-						el.Update();
-						math::set_flag(el.m_stateFlags, types::WIBase::StateFlags::UpdateScheduledBit, false);
-					}
-					else {
-						math::set_flag(el.m_stateFlags, types::WIBase::StateFlags::ScheduleUpdateOnVisible, true);
-						math::set_flag(el.m_stateFlags, types::WIBase::StateFlags::UpdateScheduledBit, false);
-					}
-				}
-			}
-		}
-		m_currentUpdateDepth = {};
-	}
-
 	m_time.Update();
 	auto t = m_time();
 	m_tDelta = static_cast<double>(t - m_tLastThink);
@@ -447,6 +420,33 @@ void pragma::gui::WGUI::Think(const std::shared_ptr<prosper::IPrimaryCommandBuff
 		// so we must only increment i if that wasn't the case.
 		if(i < m_thinkingElements.size() && m_thinkingElements.at(i).get() == pEl)
 			++i;
+	}
+
+	if(m_bGUIUpdateRequired) {
+		m_bGUIUpdateRequired = false;
+
+		while(!m_updateQueue.empty()) {
+			auto updateInfo = m_updateQueue.top();
+			m_updateQueue.pop();
+			auto &hEl = updateInfo.element;
+			m_currentUpdateDepth = updateInfo.depth;
+			if(hEl.valid()) {
+				auto *el = const_cast<types::WIBase *>(hEl.get());
+				if(updateInfo.element.valid() && math::is_flag_set(updateInfo.element->m_stateFlags, types::WIBase::StateFlags::UpdateScheduledBit)) {
+					auto &el = *updateInfo.element;
+					if(el.IsVisible() || el.ShouldThinkIfInvisible()) {
+						el.m_lastThinkUpdateIndex = m_thinkIndex;
+						el.Update();
+						math::set_flag(el.m_stateFlags, types::WIBase::StateFlags::UpdateScheduledBit, false);
+					}
+					else {
+						math::set_flag(el.m_stateFlags, types::WIBase::StateFlags::ScheduleUpdateOnVisible, true);
+						math::set_flag(el.m_stateFlags, types::WIBase::StateFlags::UpdateScheduledBit, false);
+					}
+				}
+			}
+		}
+		m_currentUpdateDepth = {};
 	}
 
 	auto *window = FindWindowUnderCursor();

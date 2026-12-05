@@ -189,8 +189,10 @@ void pragma::gui::types::WIBase::UpdateVisibilityUpdateState()
 }
 void pragma::gui::types::WIBase::ScheduleUpdate()
 {
-	if(math::is_flag_set(m_stateFlags, StateFlags::IsBeingUpdated))
+	if(math::is_flag_set(m_stateFlags, StateFlags::IsBeingUpdated)) {
+		math::set_flag(m_stateFlags, StateFlags::UpdateRequestedDuringUpdate);
 		return;
+	}
 	//if(pragma::math::is_flag_set(m_stateFlags,StateFlags::UpdateScheduledBit))
 	//	return;
 	//if(m_lastThinkUpdateIndex == WGUI::GetInstance().GetLastThinkIndex())
@@ -831,11 +833,13 @@ void pragma::gui::types::WIBase::Update()
 {
 	math::set_flag(m_stateFlags, StateFlags::IsBeingUpdated);
 	DoUpdate();
-	// Flag must be cleared after DoUpdate, in case DoUpdate has set it again!
 	math::set_flag(m_stateFlags, StateFlags::UpdateScheduledBit, false);
-
 	CallCallbacks("OnUpdated");
 	math::set_flag(m_stateFlags, StateFlags::IsBeingUpdated, false);
+	if(math::is_flag_set(m_stateFlags, StateFlags::UpdateRequestedDuringUpdate)) {
+		math::set_flag(m_stateFlags, StateFlags::UpdateRequestedDuringUpdate, false);
+		ScheduleUpdate();
+	}
 }
 void pragma::gui::types::WIBase::OnFirstThink() {}
 void pragma::gui::types::WIBase::DoUpdate() {}

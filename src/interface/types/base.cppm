@@ -109,6 +109,7 @@ export namespace pragma::gui {
 				IsInThinkingList = SkinCallbacksEnabled << 1u,
 				FileDropInputEnabled = IsInThinkingList << 1u,
 				FileDropHover = FileDropInputEnabled << 1u,
+				UpdateRequestedDuringUpdate = FileDropHover << 1u,
 			};
 			static void CalcBounds(const Mat4 &mat, int32_t w, int32_t h, Vector2i &outPos, Vector2i &outSize);
 

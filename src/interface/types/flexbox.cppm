@@ -36,6 +36,7 @@ export namespace pragma::gui::types {
 		BaseBox();
 
 		void Initialize() override;
+		void OnSkinApplied() override;
 
 		bool IsBackgroundElement(const WIBase &el) const;
 		void SizeToContents(bool x = true, bool y = true, ChangeSource changeSource = ChangeSource::Content) override;
