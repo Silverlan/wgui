@@ -49,15 +49,11 @@ void pragma::gui::types::WIArrow::OnCursorEntered()
 {
 	WIBase::OnCursorEntered();
 
-	RemoveStyleClass("arrow");
-	AddStyleClass("arrow_selected");
 	RefreshSkin();
 }
 void pragma::gui::types::WIArrow::OnCursorExited()
 {
 	WIBase::OnCursorExited();
 
-	RemoveStyleClass("arrow_selected");
-	AddStyleClass("arrow");
 	RefreshSkin();
 }
