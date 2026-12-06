@@ -475,7 +475,7 @@ export namespace pragma::gui {
 			void AddChild(WIBase *child, std::optional<uint32_t> childIndex, bool enableCheck);
 			void InitializeAnchor(Anchor::EdgeFlags edges);
 			void UpdateParentAlignment();
-			virtual bool DoPosInBounds(const Vector2i &pos) const;
+			virtual bool DoPosInBounds(const Vector2 &pos) const;
 			Mat4 GetAbsolutePose(float x, float y) const;
 			Mat4 GetRelativePose(float x, float y) const;
 			void AbsolutePosToRelative(Vector2 &pos) const;

@@ -98,7 +98,7 @@ void pragma::gui::types::WIShape::ClearVertices()
 	m_vertices.clear();
 	m_vertexBufferUpdateRequired |= 1;
 }
-bool pragma::gui::types::WIShape::DoPosInBounds(const Vector2i &pos) const
+bool pragma::gui::types::WIShape::DoPosInBounds(const Vector2 &pos) const
 {
 	if(m_checkInBounds)
 		return m_checkInBounds(*this, pos);

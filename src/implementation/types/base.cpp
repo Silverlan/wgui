@@ -2111,7 +2111,7 @@ bool pragma::gui::types::WIBase::PosInBounds(const Vector2i &pos) const
 	AbsolutePosToRelative(tmp);
 	return DoPosInBounds(tmp);
 }
-bool pragma::gui::types::WIBase::DoPosInBounds(const Vector2i &pos) const
+bool pragma::gui::types::WIBase::DoPosInBounds(const Vector2 &pos) const
 {
 	Vector2i startPos, size;
 	GetVisibleBounds(startPos, size);
