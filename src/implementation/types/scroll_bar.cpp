@@ -103,23 +103,24 @@ void pragma::gui::types::WIScrollBar::SetUp(unsigned int numElementsListed, unsi
 
 void pragma::gui::types::WIScrollBar::UpdateSliderOffset()
 {
-	if(m_slider.IsValid()) {
-		int h = GetSliderHeight();
-		WIScrollBarSlider *slider = static_cast<WIScrollBarSlider *>(m_slider.get());
-		int hSlide = h - slider->GetSliderHeight();
-		slider->SetSliderY(static_cast<int>(static_cast<float>(m_offset) / static_cast<float>(static_cast<int>(m_numElements) - static_cast<int>(m_numListed)) * static_cast<float>(hSlide)));
-	}
+	if(!m_slider.IsValid())
+		return;
+	auto *slider = static_cast<WIScrollBarSlider *>(m_slider.get());
+	auto range = static_cast<int>(m_numElements) - static_cast<int>(m_numListed);
+	auto hSlide = std::max(GetSliderHeight() - slider->GetSliderHeight(), 0);
+	auto pos = (range > 0) ? static_cast<int>(std::roundf(static_cast<float>(m_offset) / static_cast<float>(range) * static_cast<float>(hSlide))) : 0;
+	slider->SetSliderPos(0, pos);
 }
 void pragma::gui::types::WIScrollBar::UpdateSliderSize()
 {
-	if(m_slider.IsValid()) {
-		WIScrollBarSlider *slider = static_cast<WIScrollBarSlider *>(m_slider.get());
-		int h = (m_numElements > 0u) ? static_cast<int>(static_cast<float>(GetSliderHeight()) * (static_cast<float>(m_numListed) / static_cast<float>(m_numElements))) : 0;
-		if(h == 0)
-			h = 1;
-		slider->SetSliderSize(GetSliderWidth(), h);
-		slider->SetSliderPos(0, GetSliderWidth());
-	}
+	if(!m_slider.IsValid())
+		return;
+	auto *slider = static_cast<WIScrollBarSlider *>(m_slider.get());
+	int h = (m_numElements > 0u) ? static_cast<int>(static_cast<float>(GetSliderHeight()) * (static_cast<float>(m_numListed) / static_cast<float>(m_numElements))) : 0;
+	if(h == 0)
+		h = 1;
+	slider->SetSliderSize(GetSliderWidth(), h);
+	UpdateSliderOffset();
 }
 int pragma::gui::types::WIScrollBar::GetSliderWidth() const
 {
@@ -249,7 +250,7 @@ void pragma::gui::types::WIScrollBar::Initialize()
 			int y = slider->GetSliderY();
 			int hSlide = sb->GetSliderHeight() - slider->GetSliderHeight();
 			float scale = (hSlide != 0) ? (y / float(hSlide)) : 0.f;
-			sb->SetScrollOffset(static_cast<unsigned int>(std::roundf(scale * static_cast<float>(sb->m_numElements - sb->m_numListed))));
+			sb->SetScrollOffset(static_cast<unsigned int>(std::roundf(scale * static_cast<float>(math::max(static_cast<int32_t>(sb->m_numElements) - static_cast<int32_t>(sb->m_numListed), 0)))));
 			slider->SetSliderY(y);
 		},
 		this->GetHandle())));
