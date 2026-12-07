@@ -409,9 +409,13 @@ void pragma::gui::types::WIText::SizeToContents(bool x, bool y, ChangeSource cha
 {
 	int w, h;
 	GetTextSize(&w, &h);
+	w = ClampWidth(w);
+	h = ClampHeight(h);
 	if(w == GetWidth() && h == GetHeight())
 		return;
-	if(GetAutoBreakMode() != AutoBreak::NONE) {
+	// If auto-break mode is enabled and no max width has been specified, we'll always stick to the width set by the user.
+	// If max width *was* specified, we'll assume that it's okay to resize the element up to that width.
+	if(GetAutoBreakMode() != AutoBreak::NONE && !m_maxWidth) {
 		ScheduleRenderUpdate();
 		//if(IsTextUpdateRequired(GetText()))
 		//	UpdateSubLines();

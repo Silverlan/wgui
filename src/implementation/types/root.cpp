@@ -75,6 +75,62 @@ pragma::gui::types::WIBase &pragma::gui::types::WIRoot::FindTooltipBaseElement(W
 	return *this;
 }
 
+pragma::gui::types::WIBase *pragma::gui::types::WIRoot::FindTooltipTarget(const Vector2i &pos)
+{
+	auto *el = WGUI::GetInstance().GetGUIElement(this, pos.x, pos.y, [](WIBase *c) { return c->HasTooltip() || c->GetMouseInputEnabled(); });
+	while(el && el != this && !el->HasTooltip())
+		el = el->GetParent();
+	return (el && el != this) ? el : nullptr;
+}
+
+static Vector2i calc_tooltip_pos(const Vector2i &cursor, const Vector2i &tgtPos, const Vector2i &tgtSize, const Vector2i &tip, const Vector2i &bounds)
+{
+	constexpr int32_t edge = 4, gap = 4, smallTarget = 48;
+	constexpr Vector2i cursorOffset {10, 22}; // rough offset to place below cursor
+	auto x = cursor.x + cursorOffset.x;
+	auto below = cursor.y + cursorOffset.y;
+	auto above = cursor.y - gap - tip.y;
+	if(tgtSize.y <= smallTarget) { // don't cover the target if it's too small
+		below = std::max(below, tgtPos.y + tgtSize.y + gap);
+		above = std::min(above, tgtPos.y - gap - tip.y);
+	}
+	auto y = (below + tip.y + edge <= bounds.y) ? below : above; // flip above if it doesn't fit
+	x = std::clamp(x, edge, std::max(edge, bounds.x - tip.x - edge));
+	y = std::clamp(y, edge, std::max(edge, bounds.y - tip.y - edge));
+	return {x, y};
+}
+
+bool pragma::gui::types::WIRoot::ShowTooltip(WIBase &el)
+{
+	auto text = el.GetTooltip();
+	if(!text || text->empty())
+		return false;
+	auto *tip = static_cast<WITooltip *>(m_hTooltip.get());
+	auto bounds = GetSize();
+	tip->SetParent(&FindTooltipBaseElement(el));
+	tip->SetName("tooltip");
+	tip->SetZPos(std::numeric_limits<int>::max());
+	tip->RefreshSkin();
+	tip->SetText(*text);
+	tip->ValidateLayout();
+	auto cursor = Vector2i {GetCursorPos()};
+	tip->SetPos(calc_tooltip_pos(cursor, Vector2i {el.GetAbsolutePos()}, el.GetSize(), tip->GetSize(), bounds));
+	tip->SetVisible(true);
+	el.CallCallbacks<void, WITooltip *>("OnShowTooltip", tip);
+	return true;
+}
+
+void pragma::gui::types::WIRoot::ClearTooltipTarget()
+{
+	auto *elTgt = m_hTooltipTarget.get();
+	m_hTooltipTarget = WIHandle {};
+	if (m_hTooltip.IsValid())
+		m_hTooltip->SetVisible(false);
+	if(elTgt)
+		elTgt->CallCallbacks<void, WITooltip *>("OnHideTooltip", static_cast<WITooltip*>(m_hTooltip.get()));
+}
+
+
 void pragma::gui::types::WIRoot::Think(const std::shared_ptr<prosper::IPrimaryCommandBuffer> &drawCmd)
 {
 	WIBase::Think(drawCmd);
@@ -84,39 +140,24 @@ void pragma::gui::types::WIRoot::Think(const std::shared_ptr<prosper::IPrimaryCo
 		pTooltip->SetZPos(100'000);
 		m_hTooltip = pTooltip->GetHandle();
 	}
-	if(m_hTooltipTarget.IsValid() == true) {
-		auto *pTooltip = static_cast<WITooltip *>(m_hTooltip.get());
-		if(pTooltip->IsVisible() == false) {
-			auto t = util::Clock::now();
-			auto tDelta = std::chrono::duration_cast<std::chrono::milliseconds>(t - m_tCursorOver).count();
-			if(tDelta >= TOOLTIP_HOVER_DELAY_MS) {
-				auto *el = m_hTooltipTarget.get();
-				int32_t x, y;
-				WGUI::GetInstance().GetMousePos(x, y);
-				//pTooltip->FadeIn(0.1f);
-				pTooltip->SetParent(&FindTooltipBaseElement(*el));
-				auto tooltipText = el->GetTooltip();
-				if(tooltipText)
-					pTooltip->SetText(*el->GetTooltip());
-				pTooltip->SetZPos(std::numeric_limits<int>::max());
-				pTooltip->SetName("tooltip");
-				pTooltip->RefreshSkin();
-				auto xMax = GetWidth() - pTooltip->GetWidth();
-				auto yMax = GetHeight() - pTooltip->GetHeight();
-				if(xMax >= 0 && xMax < x)
-					x = xMax;
-				auto yBottom = el->GetAbsolutePos().y + el->GetHeight();
-				if(y < yBottom)
-					y = yBottom;
-				if(yMax >= 0 && yMax < y)
-					y = yMax;
-				pTooltip->SetPos(x, y);
-				pTooltip->SetVisible(true);
 
-				el->CallCallbacks<void, WITooltip *>("OnShowTooltip", pTooltip);
-			}
+	auto *tip = m_hTooltip.get();
+	if(m_hTooltipTarget.IsValid()) {
+		auto t = util::Clock::now();
+		auto tDelta = std::chrono::duration_cast<std::chrono::milliseconds>(t - m_tCursorOver).count();
+		auto delayElapsed = (tDelta >= TOOLTIP_HOVER_DELAY_MS);
+		if(!tip->IsVisible() && delayElapsed) {
+			auto *window = GetWindow();
+			auto windowFocused = true;
+			if (window)
+				windowFocused = window->GetGlfwWindow().IsFocused();
+			auto *el = m_hTooltipTarget.get();
+			if(FindTooltipTarget(Vector2i {GetCursorPos()}) != el || !el->IsVisible() || !windowFocused || !ShowTooltip(*el))
+				ClearTooltipTarget();
 		}
 	}
+	else if(tip->IsVisible())
+		ClearTooltipTarget();
 }
 
 void pragma::gui::types::WIRoot::OnCursorMoved(int x, int y)
@@ -125,7 +166,7 @@ void pragma::gui::types::WIRoot::OnCursorMoved(int x, int y)
 	if(!m_hTooltip.IsValid())
 		return;
 	auto *pTooltip = static_cast<WITooltip *>(m_hTooltip.get());
-	auto *el = WGUI::GetInstance().GetGUIElement(this, x, y, [](WIBase *elChild) -> bool { return elChild->HasTooltip(); });
+	auto *el = FindTooltipTarget(Vector2i {x, y});
 	if(el == nullptr || el == this) {
 		auto *elTgt = m_hTooltipTarget.get();
 		m_hTooltipTarget = WIHandle {};

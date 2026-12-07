@@ -34,6 +34,9 @@ export namespace pragma::gui {
 			friend WIBase;
 
 			WIBase &FindTooltipBaseElement(WIBase &el);
+			WIBase *FindTooltipTarget(const Vector2i &pos);
+			bool ShowTooltip(WIBase &el);
+			void ClearTooltipTarget();
 			void UpdateIMETarget();
 			const std::weak_ptr<const prosper::Window> &GetWindowPtr() const;
 			void SetWindow(const std::shared_ptr<const prosper::Window> &window);

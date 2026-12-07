@@ -54,6 +54,7 @@ pragma::gui::types::WIBase::WIBase()
 }
 pragma::gui::types::WIBase::~WIBase()
 {
+	WGUI::GetInstance().GetTooltipManager().Clear(*this);
 	for(unsigned int i = 0; i < m_children.size(); i++) {
 		if(m_children[i].IsValid())
 			m_children[i]->Remove();

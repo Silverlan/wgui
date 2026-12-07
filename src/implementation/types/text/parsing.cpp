@@ -37,8 +37,10 @@ void pragma::gui::types::WIText::UpdateSubLines()
 }
 bool pragma::gui::types::WIText::BreakLineByWidth(uint32_t lineIndex, string::ShiftOffset &lineShift)
 {
-	auto w = GetWidth();
-	if(m_autoBreak == AutoBreak::NONE || w == 0 || lineIndex >= m_lineInfos.size() || m_lineInfos.at(lineIndex).wpLine.expired())
+	auto maxWidth = GetWidth();
+	if (auto w = GetMaxWidth(); w)
+		maxWidth = *w;
+	if(m_autoBreak == AutoBreak::NONE || math::min(maxWidth, GetWidth()) == 0 || lineIndex >= m_lineInfos.size() || m_lineInfos.at(lineIndex).wpLine.expired())
 		return false;
 	auto *font = GetFont();
 	auto &lineInfo = m_lineInfos.at(lineIndex);
@@ -53,7 +55,7 @@ bool pragma::gui::types::WIText::BreakLineByWidth(uint32_t lineIndex, string::Sh
 		// low. Perform a quick check to confirm and exit early if possible.
 		int wText = 0;
 		FontManager::GetTextSize(strLine, 0u, font, &wText);
-		if(wText <= w) {
+		if(wText <= maxWidth) {
 			// We're not updating the line buffers, so we have to change the
 			// line indices of the existing buffers
 			auto numBuffers = lineInfo.GetBufferCount();
@@ -65,7 +67,7 @@ bool pragma::gui::types::WIText::BreakLineByWidth(uint32_t lineIndex, string::Sh
 	auto oldSubLines = lineInfo.subLines;
 	auto numSubLines = lineInfo.subLines.empty() ? 1 : lineInfo.subLines.size();
 	lineInfo.subLines.clear();
-	const auto fBreakLine = [this, w, &strView, &lineInfo, font](string::CharOffset charOffset) -> std::optional<string::CharOffset> {
+	const auto fBreakLine = [this, maxWidth, &strView, &lineInfo, font](string::CharOffset charOffset) -> std::optional<string::CharOffset> {
 		auto startOffset = charOffset;
 		int32_t wText = 0;
 		auto lastSpaceCharOffset = string::LAST_CHAR;
@@ -73,7 +75,7 @@ bool pragma::gui::types::WIText::BreakLineByWidth(uint32_t lineIndex, string::Sh
 			int32_t wChar = 0;
 			auto c = strView.at(charOffset);
 			FontManager::GetTextSize(c, 0u, font, &wChar);
-			if(wText + wChar > w) {
+			if(wText + wChar > maxWidth) {
 				// Break
 				if(charOffset == 0)
 					return {}; // Don't break; Character will be out-of-bounds but there's nothing we can do
