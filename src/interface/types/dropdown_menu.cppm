@@ -100,8 +100,9 @@ export namespace pragma::gui::types {
 
 		void UpdateTextPos();
 		void UpdateText();
-		virtual void OnTextChanged(const string::Utf8String &text, bool changedByUser) override;
-		virtual void OnSizeChanged(const Vector2i &oldSize, ChangeSource changeSource) override;
+		void OnTextChanged(const string::Utf8String &text, bool changedByUser) override;
+		void OnSizeChanged(const Vector2i &oldSize, ChangeSource changeSource) override;
+		void OnSkinChanged() override;
 		void UpdateListWindow();
 		void UpdateOptionItems(std::optional<uint32_t> oldOffset);
 	};

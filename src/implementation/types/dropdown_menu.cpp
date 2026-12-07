@@ -39,6 +39,16 @@ void pragma::gui::types::WIDropDownMenu::ClearSelectedOption()
 	CallCallbacks<void, unsigned int>("OnOptionSelected", std::numeric_limits<uint32_t>::max());
 }
 
+void pragma::gui::types::WIDropDownMenu::OnSkinChanged()
+{
+	if (m_hList.IsValid())
+	{
+		auto skinName = GetSkinName();
+		if (skinName)
+			m_hList->SetSkin(*skinName);
+	}
+}
+
 void pragma::gui::types::WIDropDownMenu::Initialize()
 {
 	WITextEntry::Initialize();

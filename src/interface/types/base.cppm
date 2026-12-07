@@ -485,6 +485,7 @@ export namespace pragma::gui {
 			void ClearParent();
 			void UpdateVisibilityUpdateState();
 			virtual void OnSkinApplied();
+			virtual void OnSkinChanged();
 			virtual void OnFirstThink();
 			virtual void DoUpdate();
 			virtual util::EventReply OnMousePressed();

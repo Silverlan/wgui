@@ -1243,6 +1243,7 @@ void pragma::gui::types::WIBase::SetSkin(std::string skinName)
 		return;
 	ResetSkin();
 	m_skin = skin;
+	OnSkinChanged();
 }
 std::optional<std::string> pragma::gui::types::WIBase::GetSkinName() const
 {
@@ -1270,9 +1271,11 @@ void pragma::gui::types::WIBase::ResetSkin()
 		if(hChild.IsValid())
 			hChild->ResetSkin();
 	}
+	OnSkinChanged();
 }
 void pragma::gui::types::WIBase::SetRemoveOnParentRemoval(bool b) { math::set_flag(m_stateFlags, StateFlags::DontRemoveOnParentRemoval, !b); }
 void pragma::gui::types::WIBase::OnSkinApplied() {}
+void pragma::gui::types::WIBase::OnSkinChanged() {}
 void pragma::gui::types::WIBase::RefreshSkin()
 {
 	if(m_skin == nullptr)
@@ -1286,6 +1289,7 @@ void pragma::gui::types::WIBase::ApplySkin(WISkin *skin)
 		return;
 	math::set_flag(m_stateFlags, StateFlags::SkinAppliedBit, true);
 	UpdateThink();
+	auto *oldSkin = m_skin;
 	if(m_skin == nullptr)
 		m_skin = skin;
 	if(m_skin == nullptr) {
@@ -1306,6 +1310,9 @@ void pragma::gui::types::WIBase::ApplySkin(WISkin *skin)
 	OnSkinApplied();
 	if(math::is_flag_set(m_stateFlags, StateFlags::SkinCallbacksEnabled))
 		CallCallbacks<void>("OnSkinApplied");
+
+	if (oldSkin != m_skin)
+		OnSkinChanged();
 }
 void pragma::gui::types::WIBase::SetSkinCallbacksEnabled(bool enabled) { math::set_flag(m_stateFlags, StateFlags::SkinCallbacksEnabled, enabled); }
 pragma::gui::WISkin *pragma::gui::types::WIBase::GetSkin()
