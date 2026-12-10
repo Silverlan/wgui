@@ -84,13 +84,15 @@ void pragma::gui::types::WITextEntry::Initialize()
 
 	Vector2i size = GetSize();
 
-	auto *pBase = WGUI::GetInstance().Create<WITextEntryBase>(this);
-	m_hBase = pBase->GetHandle();
+	auto contents = GetSystem().CreateHBox(this);
+	contents->AddStyleClass("text-entry__content-area");
+	m_hContents = contents->GetHandle();
+
+	m_hBase = contents->CreateChild<WITextEntryBase>();
+	auto *pBase = static_cast<WITextEntryBase*>(m_hBase.get());
 	pBase->AddStyleClass("text-entry__field");
 	pBase->AddStyleClass("text-entry__field--single-line");
 	pBase->SetEntryFieldElement(this);
-	pBase->SetSize(size.x, size.y);
-	pBase->SetAnchor(0.f, 0.f, 1.f, 1.f);
 	pBase->AddCallback("OnTextEntered",
 	  FunctionCallback<>::Create(std::bind(
 	    [](WIHandle hTextEntry) {
@@ -227,6 +229,8 @@ void pragma::gui::types::WITextEntry::SetCaretPos(int pos)
 	static_cast<WITextEntryBase *>(m_hBase.get())->SetCaretPos(pos);
 }
 pragma::gui::types::WIBase *pragma::gui::types::WITextEntry::GetCaretElement() { return m_hBase.IsValid() ? static_cast<WITextEntryBase *>(m_hBase.get())->GetCaretElement() : nullptr; }
+pragma::gui::types::WITextEntryBase *pragma::gui::types::WITextEntry::GetTextEntryBaseElement() { return static_cast<WITextEntryBase*>(m_hBase.get()); }
+pragma::gui::types::WIBase *pragma::gui::types::WITextEntry::GetContentsElement() { return m_hContents.get(); }
 bool pragma::gui::types::WITextEntry::IsNumeric() const { return false; }
 bool pragma::gui::types::WITextEntry::IsMultiLine() const
 {

@@ -9,6 +9,7 @@ import :types.base;
 export namespace pragma::gui::types {
 	class WIText;
 	class WIRect;
+	class WITextEntryBase;
 	class DLLWGUI WITextEntry : public WIBase {
 	  public:
 		WITextEntry();
@@ -30,6 +31,8 @@ export namespace pragma::gui::types {
 		int GetCaretPos() const;
 		void SetCaretPos(int pos);
 		WIBase *GetCaretElement();
+		WITextEntryBase *GetTextEntryBaseElement();
+		WIBase *GetContentsElement();
 		virtual bool IsNumeric() const;
 		bool IsMultiLine() const;
 		void SetMultiLine(bool bMultiLine);
@@ -49,6 +52,7 @@ export namespace pragma::gui::types {
 	  protected:
 		WIHandle m_baseContainer;
 		WIHandle m_hBase;
+		WIHandle m_hContents;
 
 		virtual void OnSizeChanged(const Vector2i &oldSize, ChangeSource changeSource) override;
 		virtual void OnTextEntered();
