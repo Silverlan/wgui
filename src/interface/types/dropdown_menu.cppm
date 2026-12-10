@@ -45,7 +45,7 @@ export namespace pragma::gui::types {
 		virtual void OnSizeChanged(const Vector2i &oldSize, ChangeSource changeSource) override;
 	};
 
-	class DLLWGUI WIDropDownMenu : public WITextEntry {
+	class DLLWGUI WIDropDownMenu : public WIBase {
 	  public:
 		WIDropDownMenu();
 		virtual ~WIDropDownMenu() override;
@@ -61,6 +61,10 @@ export namespace pragma::gui::types {
 		bool HasOption(const std::string &value) const;
 		void OnOptionSelected(WIDropDownMenuOption *option);
 		void ClearSelectedOption();
+		bool IsEditable() const;
+		void SetEditable(bool bEditable);
+		WITextEntry *GetTextEntry();
+		const WITextEntry *GetTextEntry() const { return const_cast<WIDropDownMenu*>(this)->GetTextEntry(); }
 		string::Utf8StringView GetText() const;
 		std::string GetValue();
 		int32_t GetSelectedOption() const;
@@ -94,13 +98,13 @@ export namespace pragma::gui::types {
 		int m_selected;
 
 		WIHandle m_hList;
+		WIHandle m_hTextEntry;
 		CallbackHandle m_cbListWindowUpdate;
 		WIHandle m_hScrollBar;
 		std::vector<WIHandle> m_options;
 
 		void UpdateTextPos();
 		void UpdateText();
-		void OnTextChanged(const string::Utf8String &text, bool changedByUser) override;
 		void OnSizeChanged(const Vector2i &oldSize, ChangeSource changeSource) override;
 		void OnSkinChanged() override;
 		void UpdateListWindow();

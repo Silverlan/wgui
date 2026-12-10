@@ -8,7 +8,8 @@ import :types.text;
 
 import pragma.string.unicode;
 
-pragma::gui::types::WIDropDownMenu::WIDropDownMenu() : WITextEntry(), m_numListItems(15), m_listOffset(0), m_selected(-1)
+
+pragma::gui::types::WIDropDownMenu::WIDropDownMenu() : WIBase(), m_numListItems(15), m_listOffset(0), m_selected(-1)
 {
 	RegisterCallback<void, unsigned int>("OnOptionSelected");
 	RegisterCallback<void>("OnValueChanged");
@@ -24,13 +25,6 @@ pragma::gui::types::WIDropDownMenu::~WIDropDownMenu()
 
 void pragma::gui::types::WIDropDownMenu::SetListItemCount(uint32_t n) { m_numListItems = n; }
 
-void pragma::gui::types::WIDropDownMenu::OnTextChanged(const string::Utf8String &text, bool changedByUser)
-{
-	WITextEntry::OnTextChanged(text, changedByUser);
-	if(changedByUser)
-		ClearSelectedOption();
-}
-
 void pragma::gui::types::WIDropDownMenu::ClearSelectedOption()
 {
 	if(m_selected == -1)
@@ -38,6 +32,20 @@ void pragma::gui::types::WIDropDownMenu::ClearSelectedOption()
 	m_selected = -1;
 	CallCallbacks<void, unsigned int>("OnOptionSelected", std::numeric_limits<uint32_t>::max());
 }
+
+bool pragma::gui::types::WIDropDownMenu::IsEditable() const
+{
+	if (auto *te = GetTextEntry(); te)
+		return te->IsEditable();
+	return false;
+}
+void pragma::gui::types::WIDropDownMenu::SetEditable(bool bEditable)
+{
+	if (auto *te = GetTextEntry(); te)
+		return te->SetEditable(bEditable);
+}
+
+pragma::gui::types::WITextEntry *pragma::gui::types::WIDropDownMenu::GetTextEntry() { return static_cast<WITextEntry*>(m_hTextEntry.get()); }
 
 void pragma::gui::types::WIDropDownMenu::OnSkinChanged()
 {
@@ -51,22 +59,43 @@ void pragma::gui::types::WIDropDownMenu::OnSkinChanged()
 
 void pragma::gui::types::WIDropDownMenu::Initialize()
 {
-	WITextEntry::Initialize();
-	SetEditable(false);
+	WIBase::Initialize();
+	AddStyleClass("dropdown-menu");
 
-	if(m_hBase.IsValid() == true) {
+	SetMouseInputEnabled(true);
+	SetSize(128, 25);
+
+	auto contents = GetSystem().CreateHBox(this);
+	contents->AddStyleClass("dropdown-menu__content-area");
+
+	m_hTextEntry = contents->CreateChild<WITextEntry>();
+	auto *te = static_cast<WITextEntry*>(m_hTextEntry.get());
+	te->AddStyleClass("dropdown-menu__text-entry");
+	te->AddCallback("OnTextChanged",FunctionCallback<void, std::reference_wrapper<const string::Utf8String>, bool>::Create([this](const string::Utf8String &text, bool changedByUser){
+		if(changedByUser)
+			ClearSelectedOption();
+	}));
+
+	te->SetEditable(false);
+
+	auto *base = te->GetTextEntryBaseElement();
+	if(base) {
 		auto hThis = GetHandle();
-		m_hBase->AddCallback("OnMousePressed", FunctionCallback<util::EventReply>::CreateWithOptionalReturn([this, hThis](util::EventReply *reply) -> CallbackReturnType {
+		base->AddCallback("OnMousePressed", FunctionCallback<util::EventReply>::CreateWithOptionalReturn([this, hThis](util::EventReply *reply) -> CallbackReturnType {
 			*reply = util::EventReply::Handled;
 			if(hThis.IsValid() == false)
 				return CallbackReturnType::HasReturnValue;
-			if(IsEditable())
+			auto *te = static_cast<WITextEntry*>(m_hTextEntry.get());
+			if(te && te->IsEditable())
 				return CallbackReturnType::NoReturnValue; // Let text entry handle mouse input
 			ToggleMenu();
 			return CallbackReturnType::HasReturnValue;
 		}));
 	}
 	AddCallback("OnTextEntered", FunctionCallback<void>::Create([this]() { CallCallbacks<void, unsigned int>("OnOptionSelected", std::numeric_limits<uint32_t>::max()); }));
+
+	auto arrow = te->GetContentsElement()->CreateChild<WITexturedRect>();
+	arrow->AddStyleClass("dropdown-menu__arrow");
 
 	//m_hText = CreateChild<WIText>();
 	//WIText *pText = m_hText.get<WIText>();
@@ -107,14 +136,14 @@ void pragma::gui::types::WIDropDownMenu::Initialize()
 
 void pragma::gui::types::WIDropDownMenu::OnRemove()
 {
-	WITextEntry::OnRemove();
+	WIBase::OnRemove();
 	if(m_cbListWindowUpdate.IsValid())
 		m_cbListWindowUpdate.Remove();
 }
 
 void pragma::gui::types::WIDropDownMenu::DoUpdate()
 {
-	WITextEntry::DoUpdate();
+	WIBase::DoUpdate();
 	UpdateOptionItems({});
 }
 
@@ -190,13 +219,21 @@ void pragma::gui::types::WIDropDownMenu::SetOptionValue(uint32_t idx, const std:
 	static_cast<WIDropDownMenuOption *>(m_options[idx].get())->SetValue(val);
 }
 
-pragma::string::Utf8StringView pragma::gui::types::WIDropDownMenu::GetText() const { return WITextEntry::GetText(); }
+pragma::string::Utf8StringView pragma::gui::types::WIDropDownMenu::GetText() const
+{
+	if (!m_hTextEntry.IsValid())
+		return {};
+	return static_cast<const WITextEntry*>(m_hTextEntry.get())->GetText();
+}
 
 std::string pragma::gui::types::WIDropDownMenu::GetValue()
 {
 	auto idx = m_selected;
 	if(idx >= m_options.size() || !m_options[idx].IsValid())
-		return IsEditable() ? GetText().cpp_str() : "";
+	{
+		auto *te = static_cast<WITextEntry*>(m_hTextEntry.get());
+		return (te && te->IsEditable()) ? GetText().cpp_str() : "";
+	}
 	WIDropDownMenuOption *pOption = static_cast<WIDropDownMenuOption *>(m_options[idx].get());
 	return pOption->GetValue();
 }
@@ -205,7 +242,8 @@ int32_t pragma::gui::types::WIDropDownMenu::GetSelectedOption() const { return m
 
 void pragma::gui::types::WIDropDownMenu::SetText(const string::Utf8StringArg &text)
 {
-	WITextEntry::SetText(text);
+	if (m_hTextEntry.IsValid())
+		static_cast<WITextEntry*>(m_hTextEntry.get())->SetText(text);
 	//SetText(text);
 	//SizeToContents();
 	UpdateText();
@@ -484,7 +522,7 @@ void pragma::gui::types::WIDropDownMenu::ToggleMenu()
 }
 pragma::util::EventReply pragma::gui::types::WIDropDownMenu::MouseCallback(platform::MouseButton button, platform::KeyState state, platform::Modifier mods)
 {
-	if(WITextEntry::MouseCallback(button, state, mods) == util::EventReply::Handled)
+	if(WIBase::MouseCallback(button, state, mods) == util::EventReply::Handled)
 		return util::EventReply::Handled;
 	if(button == platform::MouseButton::Left && state == platform::KeyState::Press) {
 		if(!IsMenuOpen()) {
@@ -496,7 +534,7 @@ pragma::util::EventReply pragma::gui::types::WIDropDownMenu::MouseCallback(platf
 }
 pragma::util::EventReply pragma::gui::types::WIDropDownMenu::ScrollCallback(Vector2 offset, bool offsetAsPixels)
 {
-	if(WITextEntry::ScrollCallback(offset, offsetAsPixels) == util::EventReply::Handled || !m_hScrollBar.IsValid())
+	if(WIBase::ScrollCallback(offset, offsetAsPixels) == util::EventReply::Handled || !m_hScrollBar.IsValid())
 		return util::EventReply::Handled;
 	static_cast<WIScrollBar *>(m_hScrollBar.get())->ScrollCallback(offset, offsetAsPixels);
 	return util::EventReply::Handled;
@@ -540,7 +578,10 @@ void pragma::gui::types::WIDropDownMenuOption::Initialize()
 {
 	WIBase::Initialize();
 
-	m_hText = CreateChild<WIText>();
+	auto contents = GetSystem().CreateHBox(this);
+	contents->AddStyleClass("dropdown-menu-option__content-area");
+
+	m_hText = contents->CreateChild<WIText>();
 
 	SetMouseInputEnabled(true);
 	SetScrollInputEnabled(true);
