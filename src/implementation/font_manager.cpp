@@ -472,6 +472,7 @@ decltype(pragma::gui::FontManager::m_fontDefault) pragma::gui::FontManager::m_fo
 decltype(pragma::gui::FontManager::m_fallbackFonts) pragma::gui::FontManager::m_fallbackFonts = {};
 decltype(pragma::gui::FontManager::m_lib) pragma::gui::FontManager::m_lib = {};
 decltype(pragma::gui::FontManager::m_fonts) pragma::gui::FontManager::m_fonts;
+decltype(pragma::gui::FontManager::m_fontAliases) pragma::gui::FontManager::m_fontAliases;
 
 pragma::gui::FontManager::Library::~Library()
 {
@@ -542,6 +543,23 @@ std::shared_ptr<const pragma::gui::FontInfo> pragma::gui::FontManager::LoadFont(
 const std::unordered_map<std::string, std::shared_ptr<pragma::gui::FontInfo>> &pragma::gui::FontManager::GetFonts() { return m_fonts; }
 std::shared_ptr<const pragma::gui::FontInfo> pragma::gui::FontManager::GetDefaultFont() { return m_fontDefault; }
 void pragma::gui::FontManager::SetDefaultFont(const FontInfo &font) { m_fontDefault = font.shared_from_this(); }
+
+void pragma::gui::FontManager::SetFontAlias(std::string_view alias, std::string_view fontIdentifier)
+{
+	std::string lalias {alias};
+	std::string lfontIdentifier {fontIdentifier};
+	string::to_lower(lalias);
+	string::to_lower(lfontIdentifier);
+	m_fontAliases[lalias] = lfontIdentifier;
+}
+std::string pragma::gui::FontManager::ResolveFontAlias(std::string_view alias)
+{
+	std::string lalias {alias};
+	string::to_lower(lalias);
+	if (auto it = m_fontAliases.find(lalias); it != m_fontAliases.end())
+		return it->second;
+	return lalias;
+}
 
 bool pragma::gui::FontManager::Initialize()
 {

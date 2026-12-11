@@ -283,8 +283,10 @@ bool pragma::gui::types::WIText::IsCacheEnabled() const { return math::is_flag_s
 
 void pragma::gui::types::WIText::ApplyStyle(Style &style)
 {
-	if (auto font = style.GetPropertyValue<udm::String>("font"); font)
-		SetFont(*font);
+	if (auto font = style.GetPropertyValue<udm::String>("font"); font) {
+		auto resolvedFont = FontManager::ResolveFontAlias(*font);
+		SetFont(resolvedFont);
+	}
 	if (auto text = style.GetPropertyValue<udm::String>("text"); text)
 		SetText(*text);
 	if (auto textTransform = style.GetPropertyValue<udm::String>("textTransform"); textTransform)

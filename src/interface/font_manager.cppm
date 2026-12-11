@@ -98,6 +98,8 @@ export namespace pragma::gui {
 		static std::shared_ptr<const FontInfo> GetDefaultFont();
 		static const std::unordered_map<std::string, std::shared_ptr<FontInfo>> &GetFonts();
 		static void SetDefaultFont(const FontInfo &font);
+		static void SetFontAlias(std::string_view alias, std::string_view fontIdentifier);
+		static std::string ResolveFontAlias(std::string_view alias);
 		static const FT_Library GetFontLibrary();
 		static std::shared_ptr<const FontInfo> LoadFont(const std::string &cidentifier, const std::string &cpath, const FontSettings &fontSettings, bool bForceReload = false);
 		static std::shared_ptr<const FontInfo> GetFont(const std::string &cfontName);
@@ -123,6 +125,7 @@ export namespace pragma::gui {
 		};
 		static Library m_lib;
 		static std::unordered_map<std::string, std::shared_ptr<FontInfo>> m_fonts;
+		static std::unordered_map<std::string, std::string> m_fontAliases;
 		static std::shared_ptr<const FontInfo> m_fontDefault;
 		static std::vector<std::string> m_fallbackFonts;
 	};
