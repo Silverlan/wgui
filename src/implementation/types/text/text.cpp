@@ -256,6 +256,11 @@ void pragma::gui::types::WIText::SetFont(const FontInfo *font, bool reload)
 	if(m_font)
 		FontManager::InitializeFontGlyphs(GetText(), *m_font);
 	SetDirty();
+
+	ScheduleRenderUpdate(true);
+	for(auto &lineInfo : m_lineInfos)
+		lineInfo.bufferUpdateRequired = true;
+
 	if(ShouldAutoSizeToText())
 		SizeToContents(true, true, ChangeSource::Content);
 	CallCallbacks<void, const FontInfo *>("OnFontChanged", font);
