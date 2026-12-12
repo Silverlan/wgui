@@ -20,7 +20,7 @@ export namespace pragma::gui::types {
 		void SetHorizontal(bool b);
 		bool IsHorizontal() const;
 		bool IsVertical() const;
-	protected:
+	  protected:
 		bool m_bHorizontal;
 		int m_moveOrigin;
 		int m_moveOffset;

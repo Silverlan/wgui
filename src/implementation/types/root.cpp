@@ -124,12 +124,11 @@ void pragma::gui::types::WIRoot::ClearTooltipTarget()
 {
 	auto *elTgt = m_hTooltipTarget.get();
 	m_hTooltipTarget = WIHandle {};
-	if (m_hTooltip.IsValid())
+	if(m_hTooltip.IsValid())
 		m_hTooltip->SetVisible(false);
 	if(elTgt)
-		elTgt->CallCallbacks<void, WITooltip *>("OnHideTooltip", static_cast<WITooltip*>(m_hTooltip.get()));
+		elTgt->CallCallbacks<void, WITooltip *>("OnHideTooltip", static_cast<WITooltip *>(m_hTooltip.get()));
 }
-
 
 void pragma::gui::types::WIRoot::Think(const std::shared_ptr<prosper::IPrimaryCommandBuffer> &drawCmd)
 {
@@ -149,7 +148,7 @@ void pragma::gui::types::WIRoot::Think(const std::shared_ptr<prosper::IPrimaryCo
 		if(!tip->IsVisible() && delayElapsed) {
 			auto *window = GetWindow();
 			auto windowFocused = true;
-			if (window)
+			if(window)
 				windowFocused = window->GetGlfwWindow().IsFocused();
 			auto *el = m_hTooltipTarget.get();
 			if(FindTooltipTarget(Vector2i {GetCursorPos()}) != el || !el->IsVisible() || !windowFocused || !ShowTooltip(*el))

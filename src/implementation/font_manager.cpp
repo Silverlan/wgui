@@ -556,7 +556,7 @@ std::string pragma::gui::FontManager::ResolveFontAlias(std::string_view alias)
 {
 	std::string lalias {alias};
 	string::to_lower(lalias);
-	if (auto it = m_fontAliases.find(lalias); it != m_fontAliases.end())
+	if(auto it = m_fontAliases.find(lalias); it != m_fontAliases.end())
 		return it->second;
 	return lalias;
 }

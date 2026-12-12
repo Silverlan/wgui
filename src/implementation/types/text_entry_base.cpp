@@ -330,18 +330,16 @@ void pragma::gui::types::WITextEntryBase::SetCaretPos(int pos)
 			pCaret->SetPos(x, y);
 
 			w = GetWidth();
-			if((x +pCaret->GetWidth()) > (w -pText->GetX()))
-			{
-				int offset = x -w +pCaret->GetWidth();
+			if((x + pCaret->GetWidth()) > (w - pText->GetX())) {
+				int offset = x - w + pCaret->GetWidth();
 				pText->SetX(-offset);
 			}
-			else if(x < -pText->GetX())
-			{
+			else if(x < -pText->GetX()) {
 				int offset = x;
 				pText->SetX(-offset);
 			}
 			x += pText->GetX();
-			pCaret->SetPos(x,y);
+			pCaret->SetPos(x, y);
 		}
 	}
 }

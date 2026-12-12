@@ -185,7 +185,7 @@ void pragma::gui::types::WIScrollBar::SetSliderSize(int w, int h)
 void pragma::gui::types::WIScrollBar::SetHorizontal(bool b)
 {
 	m_bHorizontal = b;
-	if(auto *flexBox = static_cast<FlexBox*>(m_flexBox.get()); flexBox)
+	if(auto *flexBox = static_cast<FlexBox *>(m_flexBox.get()); flexBox)
 		flexBox->SetFlexDirection(b ? FlexDirection::Horizontal : FlexDirection::Vertical);
 	if(auto *slider = static_cast<WIScrollBarSlider *>(m_slider.get()); slider) {
 		constexpr std::string_view styleHorizontal = "scrollbar__slider-bar--horizontal";
@@ -240,20 +240,20 @@ void pragma::gui::types::WIScrollBar::Initialize()
 	slider->AddStyleClass("scrollbar__slider-bar");
 	slider->AddCallback("OnDrag",
 	  FunctionCallback<>::Create(std::bind(
-		[](WIHandle hScrollBar) {
-			if(!hScrollBar.IsValid())
-				return;
-			WIScrollBar *sb = static_cast<WIScrollBar *>(hScrollBar.get());
-			if(!sb->m_slider.IsValid())
-				return;
-			WIScrollBarSlider *slider = static_cast<WIScrollBarSlider *>(sb->m_slider.get());
-			int y = slider->GetSliderY();
-			int hSlide = sb->GetSliderHeight() - slider->GetSliderHeight();
-			float scale = (hSlide != 0) ? (y / float(hSlide)) : 0.f;
-			sb->SetScrollOffset(static_cast<unsigned int>(std::roundf(scale * static_cast<float>(math::max(static_cast<int32_t>(sb->m_numElements) - static_cast<int32_t>(sb->m_numListed), 0)))));
-			slider->SetSliderY(y);
-		},
-		this->GetHandle())));
+	    [](WIHandle hScrollBar) {
+		    if(!hScrollBar.IsValid())
+			    return;
+		    WIScrollBar *sb = static_cast<WIScrollBar *>(hScrollBar.get());
+		    if(!sb->m_slider.IsValid())
+			    return;
+		    WIScrollBarSlider *slider = static_cast<WIScrollBarSlider *>(sb->m_slider.get());
+		    int y = slider->GetSliderY();
+		    int hSlide = sb->GetSliderHeight() - slider->GetSliderHeight();
+		    float scale = (hSlide != 0) ? (y / float(hSlide)) : 0.f;
+		    sb->SetScrollOffset(static_cast<unsigned int>(std::roundf(scale * static_cast<float>(math::max(static_cast<int32_t>(sb->m_numElements) - static_cast<int32_t>(sb->m_numListed), 0)))));
+		    slider->SetSliderY(y);
+	    },
+	    this->GetHandle())));
 
 	auto hButtonDown = container->CreateChild<WIButton>();
 	WIButton *buttonDown = static_cast<WIButton *>(hButtonDown.get());
@@ -336,7 +336,7 @@ void pragma::gui::types::WIScrollBarSlider::UpdatePosition()
 		int yNew = m_moveOrigin + offset;
 		int h = GetHeight();
 		int32_t min = 0;
-		auto max = (parent ? GetParent()->GetHeight() : 0) -h;
+		auto max = (parent ? GetParent()->GetHeight() : 0) - h;
 		yNew = math::clamp(yNew, min, max);
 		SetY(yNew);
 	}
@@ -345,7 +345,7 @@ void pragma::gui::types::WIScrollBarSlider::UpdatePosition()
 		int xNew = m_moveOrigin + offset;
 		int w = GetWidth();
 		int32_t min = 0;
-		auto max = (parent ? GetParent()->GetWidth() : 0) -w;
+		auto max = (parent ? GetParent()->GetWidth() : 0) - w;
 		xNew = math::clamp(xNew, min, max);
 		SetX(xNew);
 	}

@@ -64,7 +64,7 @@ export namespace pragma::gui::types {
 		bool IsEditable() const;
 		void SetEditable(bool bEditable);
 		WITextEntry *GetTextEntry();
-		const WITextEntry *GetTextEntry() const { return const_cast<WIDropDownMenu*>(this)->GetTextEntry(); }
+		const WITextEntry *GetTextEntry() const { return const_cast<WIDropDownMenu *>(this)->GetTextEntry(); }
 		string::Utf8StringView GetText() const;
 		std::string GetValue();
 		int32_t GetSelectedOption() const;
@@ -91,7 +91,7 @@ export namespace pragma::gui::types {
 		void ToggleMenu();
 		virtual util::EventReply MouseCallback(platform::MouseButton button, platform::KeyState state, platform::Modifier mods) override;
 		virtual util::EventReply ScrollCallback(Vector2 offset, bool offsetAsPixels = false) override;
-	protected:
+	  protected:
 		WIDropDownMenuOption *AddTextOption(const DisplayText &text, const std::string &value);
 		unsigned int m_numListItems;
 		unsigned int m_listOffset;

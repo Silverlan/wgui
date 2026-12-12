@@ -41,7 +41,8 @@ void pragma::gui::types::BaseBox::OnChildSizeChanged(WIBase &child, const Vector
 		return;
 	if(changedSource == ChangeSource::Layout && math::is_flag_set(m_boxStateFlags, BoxStateFlags::IsUpdating))
 		return;
-	if(HasAlignedAnchor(&child)) return;
+	if(HasAlignedAnchor(&child))
+		return;
 	SetSizeUpdateRequired(true);
 	ScheduleUpdate();
 }
@@ -268,8 +269,8 @@ pragma::gui::types::BoxOffsets pragma::gui::types::BaseBox::GetChildMargin(const
 
 void pragma::gui::types::BaseBox::SetChildFlex(WIBase &el, float flex)
 {
-	auto *childFlexBox = dynamic_cast<BaseBox*>(&el);
-	if (childFlexBox) {
+	auto *childFlexBox = dynamic_cast<BaseBox *>(&el);
+	if(childFlexBox) {
 		// If the child is also a flex-box, we need to flag them as fixed
 		if(IsHorizontalBox())
 			childFlexBox->SetFixedWidth(true);
@@ -300,7 +301,7 @@ void pragma::gui::types::FlexBox::SetFlexDirection(FlexDirection direction)
 	if(direction == m_direction)
 		return;
 	m_direction = direction;
-	switch (direction) {
+	switch(direction) {
 	case FlexDirection::Horizontal:
 		RemoveStyleClass("vbox");
 		AddStyleClass("hbox");
@@ -329,8 +330,7 @@ bool pragma::gui::types::FlexBox::HasAlignedAnchor(WIBase *el) const { return Ha
 pragma::gui::types::FlexDirection pragma::gui::types::FlexBox::GetFlexDirection() const { return m_direction; }
 pragma::gui::types::FlexDirection pragma::gui::types::FlexBox::GetFlexCrossDirection() const
 {
-	switch (m_direction)
-	{
+	switch(m_direction) {
 	case FlexDirection::Horizontal:
 		return FlexDirection::Vertical;
 	case FlexDirection::Vertical:
@@ -390,27 +390,24 @@ static std::optional<pragma::gui::types::FlexJustify> to_flex_justify_enum(std::
 
 void pragma::gui::types::FlexBox::ApplyStyle(Style &style)
 {
-	if (style.FindProperty("width"))
+	if(style.FindProperty("width"))
 		SetFixedWidth(true);
-	if (style.FindProperty("height"))
+	if(style.FindProperty("height"))
 		SetFixedHeight(true);
-	if (auto alignItems = style.GetPropertyValue<udm::String>("alignItems"); alignItems)
-	{
-		if (auto flexAlignEnum = to_flex_align_enum(*alignItems); flexAlignEnum)
+	if(auto alignItems = style.GetPropertyValue<udm::String>("alignItems"); alignItems) {
+		if(auto flexAlignEnum = to_flex_align_enum(*alignItems); flexAlignEnum)
 			SetAlignItems(*flexAlignEnum);
 		else
 			style.LogInvalidProperty("alignItems");
 	}
-	if (auto justifyContent = style.GetPropertyValue<udm::String>("justifyContent"); justifyContent)
-	{
-		if (auto justifyContentEnum = to_flex_justify_enum(*justifyContent); justifyContentEnum)
+	if(auto justifyContent = style.GetPropertyValue<udm::String>("justifyContent"); justifyContent) {
+		if(auto justifyContentEnum = to_flex_justify_enum(*justifyContent); justifyContentEnum)
 			SetJustifyContent(*justifyContentEnum);
 		else
 			style.LogInvalidProperty("justifyContent");
 	}
 
-	if (auto paddingProp = style.FindProperty("padding"); paddingProp)
-	{
+	if(auto paddingProp = style.FindProperty("padding"); paddingProp) {
 		auto padding = paddingProp->UnpackSpacing();
 		SetPadding(padding[0], padding[1], padding[2], padding[3]);
 	}
@@ -432,21 +429,20 @@ void pragma::gui::types::FlexBox::ApplyStyle(Style &style)
 	if(auto paddingBottom = style.GetPropertyValue<udm::Int32>("paddingBottom"); paddingBottom)
 		SetPadding(Edge::Bottom, *paddingBottom);
 
-	if (auto spacing = style.GetPropertyValue<udm::Int32>("spacing"); spacing)
+	if(auto spacing = style.GetPropertyValue<udm::Int32>("spacing"); spacing)
 		SetSpacing(*spacing);
 }
 
 void pragma::gui::types::FlexBox::DoUpdate()
 {
-	for(auto &hChild : *GetChildren())
-	{
+	for(auto &hChild : *GetChildren()) {
 		if(is_valid(hChild) && hChild->IsSelfVisible() && hChild->IsUpdateScheduled())
 			hChild->Update();
 	}
 
 	const auto sizeUpdateRequired = GetSizeUpdateRequired();
 	SetSizeUpdateRequired(false);
-	if (math::is_flag_set(m_boxStateFlags, BoxStateFlags::IsUpdating))
+	if(math::is_flag_set(m_boxStateFlags, BoxStateFlags::IsUpdating))
 		return;
 	math::set_flag(m_boxStateFlags, BoxStateFlags::IsUpdating);
 	auto size = GetSize();

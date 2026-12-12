@@ -37,7 +37,7 @@ pragma::gui::Style &pragma::gui::Style::operator=(Style &&other)
 static const glz::generic_u64 *find_property(const pragma::string::OrderedStringMap<glz::generic_u64> &props, std::string_view propName)
 {
 	auto it = props.find(propName);
-	if (it == props.end())
+	if(it == props.end())
 		return nullptr;
 	return &it->second;
 }
@@ -45,7 +45,7 @@ static const glz::generic_u64 *find_property(const pragma::string::OrderedString
 std::optional<pragma::gui::StyleProperty> pragma::gui::Style::FindProperty(std::string_view name) const
 {
 	auto *prop = find_property(propertyMap->properties, name);
-	if (!prop)
+	if(!prop)
 		return {};
 	return StyleProperty {name, static_cast<JsonData>(prop)};
 }
@@ -53,13 +53,12 @@ std::optional<pragma::gui::StyleProperty> pragma::gui::Style::FindProperty(std::
 pragma::string::OrderedStringMap<pragma::gui::StyleProperty> pragma::gui::Style::GetProperties() const
 {
 	string::OrderedStringMap<StyleProperty> props;
-	for (auto &[name, prop] : propertyMap->properties)
+	for(auto &[name, prop] : propertyMap->properties)
 		props[name] = {{}, &prop};
 	return props;
 }
 
-namespace pragma::gui
-{
+namespace pragma::gui {
 	struct JsonSkinClass {
 		JsonSkinClass() = default;
 		JsonSkinClass(const JsonSkinClass &) = delete;
@@ -78,17 +77,17 @@ namespace pragma::gui
 
 	udm::Type get_json_udm_type(const glz::generic_u64 &j)
 	{
-		if (j.is_boolean())
+		if(j.is_boolean())
 			return udm::Type::Boolean;
-		if (j.is_double())
+		if(j.is_double())
 			return udm::Type::Double;
-		if (j.is_int64())
+		if(j.is_int64())
 			return udm::Type::Int64;
-		if (j.is_null())
+		if(j.is_null())
 			return udm::Type::Nil;
-		if (j.is_string())
+		if(j.is_string())
 			return udm::Type::String;
-		if (j.is_uint64())
+		if(j.is_uint64())
 			return udm::Type::UInt64;
 		return udm::Type::Invalid;
 	}
@@ -102,7 +101,7 @@ namespace pragma::gui
 	size_t get_json_array_size(JsonData jptr)
 	{
 		auto &j = *static_cast<const glz::generic_u64 *>(jptr);
-		if (!j.is_array())
+		if(!j.is_array())
 			return 0;
 		auto &a = j.get_array();
 		return a.size();
@@ -110,13 +109,14 @@ namespace pragma::gui
 	JsonData get_json_array_value(JsonData jptr, size_t index)
 	{
 		auto &j = *static_cast<const glz::generic_u64 *>(jptr);
-		if (!j.is_array())
+		if(!j.is_array())
 			return nullptr;
 		auto &a = j.get_array();
 		return &a.at(index);
 	}
 
-	template<typename T> requires(is_json_type<T>)
+	template<typename T>
+	    requires(is_json_type<T>)
 	T get_generic_json_value(JsonData jptr)
 	{
 		auto &j = *static_cast<const glz::generic_u64 *>(jptr);
@@ -124,17 +124,33 @@ namespace pragma::gui
 	}
 
 	template<>
-	DLLWGUI udm::Boolean get_json_value<udm::Boolean>(JsonData jptr) { return get_generic_json_value<udm::Boolean>(jptr); }
+	DLLWGUI udm::Boolean get_json_value<udm::Boolean>(JsonData jptr)
+	{
+		return get_generic_json_value<udm::Boolean>(jptr);
+	}
 	template<>
-	DLLWGUI udm::Double get_json_value<udm::Double>(JsonData jptr) { return get_generic_json_value<udm::Double>(jptr); }
+	DLLWGUI udm::Double get_json_value<udm::Double>(JsonData jptr)
+	{
+		return get_generic_json_value<udm::Double>(jptr);
+	}
 	template<>
-	DLLWGUI udm::Int64 get_json_value<udm::Int64>(JsonData jptr) { return get_generic_json_value<udm::Int64>(jptr); }
+	DLLWGUI udm::Int64 get_json_value<udm::Int64>(JsonData jptr)
+	{
+		return get_generic_json_value<udm::Int64>(jptr);
+	}
 	template<>
-	DLLWGUI udm::String get_json_value<udm::String>(JsonData jptr) { return get_generic_json_value<udm::String>(jptr); }
+	DLLWGUI udm::String get_json_value<udm::String>(JsonData jptr)
+	{
+		return get_generic_json_value<udm::String>(jptr);
+	}
 	template<>
-	DLLWGUI udm::UInt64 get_json_value<udm::UInt64>(JsonData jptr) { return get_generic_json_value<udm::UInt64>(jptr); }
+	DLLWGUI udm::UInt64 get_json_value<udm::UInt64>(JsonData jptr)
+	{
+		return get_generic_json_value<udm::UInt64>(jptr);
+	}
 
-	template<typename T> requires(is_json_type<T>)
+	template<typename T>
+	    requires(is_json_type<T>)
 	T get_value(const glz::generic_u64 &j)
 	{
 		if constexpr(std::is_same_v<T, udm::Nil>)
@@ -146,7 +162,7 @@ namespace pragma::gui
 
 	using JsonMaterialMap = std::unordered_map<std::string, glz::generic_u64>;
 	class JsonSkinBase {
-	public:
+	  public:
 		struct Settings {
 			glz::generic_u64 jsonData;
 		};
@@ -163,11 +179,11 @@ namespace pragma::gui
 		const std::unordered_map<util::GString, ConfigSkin::StyleClassState> &GetStyleClassStates() const { return m_styleClassStates; }
 	  protected:
 		JsonSkinClass m_rootClass;
-		std::unique_ptr<JsonSkinClass> m_unresolvedRootClass; // merged with bases, with $ variables still unresolved
+		std::unique_ptr<JsonSkinClass> m_unresolvedRootClass;             // merged with bases, with $ variables still unresolved
 		std::unordered_map<std::string, glz::generic_u64> m_rawConstants; // Unresolved
-		std::unordered_map<std::string, glz::generic_u64> m_constants; // Constants with resolved variables
+		std::unordered_map<std::string, glz::generic_u64> m_constants;    // Constants with resolved variables
 
-		mutable std::unordered_map<types::WIBase*, udm::PProperty> m_cacheData;
+		mutable std::unordered_map<types::WIBase *, udm::PProperty> m_cacheData;
 		JsonMaterialMap m_rawMaterials;
 		std::unordered_map<std::string, std::shared_ptr<material::Material>> m_materials;
 		mutable std::unordered_map<util::GString, ConfigSkin::StyleClassState> m_styleClassStates;
@@ -186,10 +202,7 @@ namespace pragma::gui
 		void MergeBaseSkin(const JsonSkinClass &baseRoot, JsonSkinClass &cl);
 	};
 
-	static const glz::generic_u64 &get_json_data(JsonData json)
-	{
-		return *static_cast<const glz::generic_u64*>(json);
-	}
+	static const glz::generic_u64 &get_json_data(JsonData json) { return *static_cast<const glz::generic_u64 *>(json); }
 }
 
 pragma::gui::JsonSkinClass *pragma::gui::JsonSkinClass::Copy() const
@@ -242,37 +255,32 @@ void pragma::gui::JsonSkinClass::MergeFrom(const JsonSkinClass &baseClass)
 static void to_udm_object(const glz::generic_u64 &j, udm::LinkedPropertyWrapper e);
 static void to_udm_data(std::string_view key, const glz::generic_u64 &j, udm::LinkedPropertyWrapper e)
 {
-	if (j.is_array())
-	{
+	if(j.is_array()) {
 		auto &a = j.get_array();
-		if (a.empty())
+		if(a.empty())
 			return;
 		auto &first = a.front();
 		auto type = pragma::gui::get_json_udm_type(first);
-		if (type == udm::Type::Invalid)
+		if(type == udm::Type::Invalid)
 			return;
 		auto n = a.size();
 		auto udmArray = e.AddArray(key, n, type);
-		udm::visit(type, [n, &udmArray, &a](auto tag)
-		{
+		udm::visit(type, [n, &udmArray, &a](auto tag) {
 			using T = decltype(tag)::type;
-			if constexpr(pragma::gui::is_json_type<T>)
-			{
-				for (size_t i=0;i<n;++i)
+			if constexpr(pragma::gui::is_json_type<T>) {
+				for(size_t i = 0; i < n; ++i)
 					udmArray[i] = pragma::gui::get_value<T>(a[i]);
 			}
 		});
 		return;
 	}
-	if (j.is_object())
-	{
+	if(j.is_object()) {
 		auto sub = e[key];
 		to_udm_object(j, sub);
 		return;
 	}
 	auto type = pragma::gui::get_json_udm_type(j);
-	udm::visit(type, [&e, &key, &j](auto tag)
-	{
+	udm::visit(type, [&e, &key, &j](auto tag) {
 		using T = decltype(tag)::type;
 		if constexpr(pragma::gui::is_json_type<T>)
 			e[key] = pragma::gui::get_value<T>(j);
@@ -282,34 +290,31 @@ static void to_udm_data(std::string_view key, const glz::generic_u64 &j, udm::Li
 void to_udm_object(const glz::generic_u64 &j, udm::LinkedPropertyWrapper e)
 {
 	auto &o = j.get_object();
-	for (auto &[key, val] : o)
+	for(auto &[key, val] : o)
 		to_udm_data(key, val, e);
 }
 
 void pragma::gui::Style::ToUdmData(udm::PropertyWrapper &udmData) const
 {
-	for (auto &[name, prop] : propertyMap->properties)
+	for(auto &[name, prop] : propertyMap->properties)
 		to_udm_data(name, prop, udmData["properties"]);
-	for (auto &[name, child] : descendants)
-	{
+	for(auto &[name, child] : descendants) {
 		auto udmChild = udmData["descendants"][name];
 		child.ToUdmData(udmChild);
 	}
-	for (auto &[name, decorator] : decorators)
-	{
+	for(auto &[name, decorator] : decorators) {
 		auto udmDecorator = udmData["decorators"][name];
 		decorator.ToUdmData(udmDecorator);
 	}
 }
 
-pragma::gui::ConfigSkin::ConfigSkin() : WISkin {}, m_baseJsonSkin{std::make_unique<JsonSkinBase>()}
-{}
+pragma::gui::ConfigSkin::ConfigSkin() : WISkin {}, m_baseJsonSkin {std::make_unique<JsonSkinBase>()} {}
 void pragma::gui::ConfigSkin::Initialize(types::WIBase &el)
 {
 	WISkin::Initialize(el);
 
 	auto style = ComputeStyle(el);
-	if (!style)
+	if(!style)
 		return;
 	Initialize(el, *style);
 
@@ -350,14 +355,14 @@ std::expected<void, std::string> pragma::gui::ConfigSkin::LoadJson(ufile::IFile 
 	auto buffer = f.ReadString();
 	auto fileName = f.GetFileName();
 	auto ec = glz::read_file_jsonc(json, fileName ? *fileName : "unknown", buffer);
-	if (ec)
+	if(ec)
 		return std::unexpected {glz::format_error(ec, buffer)};
 	StyleProperty styleProp {{}, &json};
 	Load(styleProp);
 	auto prop = udm::Property::Create<udm::Element>();
-	styleProp.ToUdmData(udm::PropertyWrapper{*prop});
+	styleProp.ToUdmData(udm::PropertyWrapper {*prop});
 	m_udmData = prop;
-	Initialize(styleProp, udm::PropertyWrapper{*m_udmData});
+	Initialize(styleProp, udm::PropertyWrapper {*m_udmData});
 	return {};
 }
 static void to_json_object(const udm::PropertyWrapper &prop, glz::generic_u64 &j);
@@ -368,47 +373,41 @@ static void to_json_data(std::string_view key, const udm::PropertyWrapper &e, gl
 {
 	auto sub = e[key];
 	auto type = sub.GetType();
-	if (udm::is_array_type(type))
-	{
+	if(udm::is_array_type(type)) {
 		auto &a = sub.GetValue<udm::Array>();
 		auto n = a.GetSize();
-		if (n == 0)
+		if(n == 0)
 			return;
 		auto &arr_j = j.get_object()[key];
-		arr_j = glz::generic_u64::array_t{};
-		auto& arr = arr_j.get<glz::generic_u64::array_t>();
+		arr_j = glz::generic_u64::array_t {};
+		auto &arr = arr_j.get<glz::generic_u64::array_t>();
 		arr.reserve(n);
-		udm::visit(a.GetValueType(), [n, &a, &arr](auto tag)
-		{
+		udm::visit(a.GetValueType(), [n, &a, &arr](auto tag) {
 			using T = decltype(tag)::type;
-			if constexpr(is_json_compatible_udm_type<T>)
-			{
+			if constexpr(is_json_compatible_udm_type<T>) {
 				if constexpr(std::is_same_v<T, udm::Nil>) {
-					for (size_t i = 0; i < n; ++i)
+					for(size_t i = 0; i < n; ++i)
 						arr.emplace_back(nullptr);
 				}
 				else {
-					for (size_t i = 0; i < n; ++i)
+					for(size_t i = 0; i < n; ++i)
 						arr.emplace_back(a.GetValue<T>(i));
 				}
 			}
 		});
 		return;
 	}
-	else if (type == udm::Type::Element)
-	{
-		auto &sub_j = (j.get_object()[key] = glz::ordered_small_map<glz::generic_u64>{});
+	else if(type == udm::Type::Element) {
+		auto &sub_j = (j.get_object()[key] = glz::ordered_small_map<glz::generic_u64> {});
 		to_json_object(sub, sub_j);
 		return;
 	}
-	else if (type == udm::Type::Nil)
-	{
+	else if(type == udm::Type::Nil) {
 		j.get_object()[key] = nullptr;
 		return;
 	}
 
-	udm::visit(type, [&j, &key, &sub](auto tag)
-	{
+	udm::visit(type, [&j, &key, &sub](auto tag) {
 		using T = decltype(tag)::type;
 		if constexpr(is_json_compatible_udm_type<T>)
 			j.get_object()[key] = sub.GetValue<T>();
@@ -418,7 +417,7 @@ static void to_json_data(std::string_view key, const udm::PropertyWrapper &e, gl
 void to_json_object(const udm::PropertyWrapper &e, glz::generic_u64 &j)
 {
 	udm::LinkedPropertyWrapper lp {e};
-	for (auto &[key, child] : lp.ElIt())
+	for(auto &[key, child] : lp.ElIt())
 		to_json_data(key, e, j);
 }
 std::expected<void, std::string> pragma::gui::ConfigSkin::LoadUdm(std::unique_ptr<ufile::IFile> &&f)
@@ -433,26 +432,27 @@ std::expected<void, std::string> pragma::gui::ConfigSkin::LoadUdm(std::unique_pt
 
 	auto root = data->GetAssetData().GetData();
 	udm::PropertyWrapper prop {root};
-	glz::generic_u64 j = glz::ordered_small_map<glz::generic_u64>{};
+	glz::generic_u64 j = glz::ordered_small_map<glz::generic_u64> {};
 	to_json_data("root", prop, j);
 
 	StyleProperty styleProp {{}, &j["root"]};
 	Load(styleProp);
 	m_udmData = data->GetRootProperty();
 
-	Initialize(styleProp, udm::PropertyWrapper{*m_udmData}["assetData"]["root"]);
+	Initialize(styleProp, udm::PropertyWrapper {*m_udmData}["assetData"]["root"]);
 	return {};
 }
 const std::unordered_map<pragma::util::GString, pragma::gui::ConfigSkin::StyleClassState> &pragma::gui::ConfigSkin::GetStyleClassStates() const { return m_baseJsonSkin->GetStyleClassStates(); }
 void pragma::gui::ConfigSkin::Load(StyleProperty &styleProp)
 {
-	JsonSkinBase::Settings settings {*static_cast<const glz::generic_u64*>(styleProp.property)};
+	JsonSkinBase::Settings settings {*static_cast<const glz::generic_u64 *>(styleProp.property)};
 	m_baseJsonSkin->Load(settings);
 }
 
 pragma::gui::JsonSkinBase::JsonSkinBase() {}
 
-static void merge_json_object(const glz::generic_u64 &j0, glz::generic_u64 &j1) {
+static void merge_json_object(const glz::generic_u64 &j0, glz::generic_u64 &j1)
+{
 	if(!j0.is_object() || !j1.is_object())
 		return;
 	auto &o0 = j0.get_object();
@@ -466,7 +466,8 @@ static void merge_json_object(const glz::generic_u64 &j0, glz::generic_u64 &j1) 
 	}
 }
 
-static void resolve_property(const std::unordered_map<std::string, glz::generic_u64> &constants, glz::generic_u64 &val) {
+static void resolve_property(const std::unordered_map<std::string, glz::generic_u64> &constants, glz::generic_u64 &val)
+{
 	if(val.is_string()) {
 		auto strVal = val.get<std::string>();
 		if(!strVal.empty() && strVal[0] == '$') {
@@ -528,10 +529,7 @@ pragma::gui::JsonMaterialMap pragma::gui::JsonSkinBase::ResolveMaterials() const
 	return resolved;
 }
 
-static std::string get_material_identifier(std::string_view id)
-{
-	return "__gui_" +pragma::string::get_lower(std::string{id});
-}
+static std::string get_material_identifier(std::string_view id) { return "__gui_" + pragma::string::get_lower(std::string {id}); }
 void pragma::gui::JsonSkinBase::Load(Settings &settings)
 {
 	auto &j = settings.jsonData;
@@ -595,9 +593,9 @@ void pragma::gui::JsonSkinBase::Load(Settings &settings)
 udm::Element *pragma::gui::JsonSkinBase::GetCacheData(types::WIBase &el, bool init) const
 {
 	auto it = m_cacheData.find(&el);
-	if (it != m_cacheData.end())
+	if(it != m_cacheData.end())
 		return &it->second->GetValue<udm::Element>();
-	if (!init)
+	if(!init)
 		return nullptr;
 	auto p = udm::Property::Create<udm::Element>();
 	m_cacheData.insert(std::make_pair(&el, p));
@@ -632,7 +630,7 @@ void pragma::gui::JsonSkinBase::GenerateMaterials(const JsonMaterialMap &materia
 
 		std::string err;
 		auto mat = WGUI::GetInstance().GetMaterialManager().CreateMaterial(assetData, err, materialName);
-		if (!mat)
+		if(!mat)
 			WGUI::GetInstance().Log(std::format("Failed to create material '{}': {}", key, err), util::LogSeverity::Error);
 		else
 			m_materials[key] = mat;
@@ -652,35 +650,30 @@ void pragma::gui::JsonSkinBase::ParseClass(const glz::generic_u64 &j, JsonSkinCl
 				std::vector<std::string> classes;
 				string::explode(key, " ", classes);
 				auto *targetClass = &outClass;
-				for (auto &classNameWithAttrs : classes)
-				{
+				for(auto &classNameWithAttrs : classes) {
 					auto colon = classNameWithAttrs.find(':');
 					std::string_view className = classNameWithAttrs;
-					if (colon != std::string::npos)
+					if(colon != std::string::npos)
 						className = className.substr(0, colon);
 
-					auto addClass = [](string::StringMap<std::unique_ptr<JsonSkinClass>> &map, std::string_view className) -> JsonSkinClass*
-					{
+					auto addClass = [](string::StringMap<std::unique_ptr<JsonSkinClass>> &map, std::string_view className) -> JsonSkinClass * {
 						auto it = map.find(className);
-						if (it == map.end())
+						if(it == map.end())
 							it = map.insert(std::make_pair(className, std::make_unique<JsonSkinClass>())).first;
 						return it->second.get();
 					};
 					targetClass = addClass(targetClass->descendants, className);
 
-					if (colon != std::string::npos)
-					{
+					if(colon != std::string::npos) {
 						std::vector<std::string> args;
 						string::explode(classNameWithAttrs, ":", args);
 						args.erase(args.begin());
 						auto isDecorator = false;
-						while (!args.empty())
-						{
+						while(!args.empty()) {
 							auto &arg = args.front();
-							if (arg.empty())
+							if(arg.empty())
 								isDecorator = true;
-							else if (isDecorator)
-							{
+							else if(isDecorator) {
 								isDecorator = false;
 								targetClass = addClass(targetClass->decorators, arg);
 							}
@@ -800,12 +793,11 @@ namespace pragma::gui {
 		auto &styleClasses = el->GetStyleClasses();
 		for(auto &styleClass : styleClasses) {
 			auto *cl = find_skin_class("." + std::string {styleClass}, classes);
-			if(cl != nullptr)
-			{
+			if(cl != nullptr) {
 				outClasses.push_back({cl, baseSpecificity + 10});
 				styleClassStates[styleClass] = ConfigSkin::StyleClassState::Found;
 			}
-			else if (auto it = styleClassStates.find(styleClass); it == styleClassStates.end())
+			else if(auto it = styleClassStates.find(styleClass); it == styleClassStates.end())
 				styleClassStates[styleClass] = ConfigSkin::StyleClassState::NotFound;
 		}
 
@@ -860,8 +852,7 @@ static std::vector<std::string_view> get_active_state_names(pragma::gui::types::
 	return states;
 }
 
-static void collect_active_states(const pragma::gui::JsonSkinClass &cl, const std::vector<std::string_view> &currentStates,
-	std::vector<std::string_view> &consumed, std::vector<std::pair<pragma::gui::JsonSkinClass *, size_t>> &outStates)
+static void collect_active_states(const pragma::gui::JsonSkinClass &cl, const std::vector<std::string_view> &currentStates, std::vector<std::string_view> &consumed, std::vector<std::pair<pragma::gui::JsonSkinClass *, size_t>> &outStates)
 {
 	for(auto stateName : currentStates) {
 		if(std::find(consumed.begin(), consumed.end(), stateName) != consumed.end())
@@ -995,7 +986,7 @@ std::optional<pragma::gui::Style> pragma::gui::JsonSkinBase::ComputeStyle(types:
 			}
 		}
 
-		auto mergeSubItems = [](const auto &baseMap, const std::vector<JsonSkinClass*> &activeStates, bool descendants, string::OrderedStringMap<Style> &targetMap) {
+		auto mergeSubItems = [](const auto &baseMap, const std::vector<JsonSkinClass *> &activeStates, bool descendants, string::OrderedStringMap<Style> &targetMap) {
 			// Base properties
 			for(const auto &[name, baseItem] : baseMap) {
 				auto &targetItem = targetMap[name];
@@ -1024,29 +1015,24 @@ static void log_invalid_property(const glz::generic_u64 &prop, std::string_view 
 {
 	auto expected = prop.dump();
 	std::string propertyValue;
-	if (expected)
+	if(expected)
 		propertyValue = expected.value();
 	else
 		propertyValue = expected.error().custom_error_message;
 	pragma::gui::WGUI::GetInstance().Log(std::format("Invalid value for style property '{}': {}", propertyName, propertyValue), pragma::util::LogSeverity::Warning);
 }
 
-void pragma::gui::StyleProperty::LogInvalid() const
-{
-	log_invalid_property(get_json_data(property), name);
-}
+void pragma::gui::StyleProperty::LogInvalid() const { log_invalid_property(get_json_data(property), name); }
 
 std::array<int32_t, 4> pragma::gui::StyleProperty::UnpackSpacing() const
 {
 	std::array<int32_t, 4> result {0, 0, 0, 0};
-	if (auto a = GetArrayValues<udm::Int32>(); a)
-	{
-		for (size_t i=0;i<math::min(a->size(), static_cast<size_t>(4));++i)
+	if(auto a = GetArrayValues<udm::Int32>(); a) {
+		for(size_t i = 0; i < math::min(a->size(), static_cast<size_t>(4)); ++i)
 			result[i] = (*a)[i];
 	}
-	else if (auto n = GetValue<udm::Int32>(); n)
-	{
-		for (auto &v : result)
+	else if(auto n = GetValue<udm::Int32>(); n) {
+		for(auto &v : result)
 			v = *n;
 	}
 	else
@@ -1056,23 +1042,21 @@ std::array<int32_t, 4> pragma::gui::StyleProperty::UnpackSpacing() const
 
 static std::optional<Color> string_to_color(std::string_view strColor)
 {
-	if (strColor.empty() || strColor.front() != '#')
+	if(strColor.empty() || strColor.front() != '#')
 		return {};
-	return Color::CreateFromHexColor(std::string{strColor.substr(1)});
+	return Color::CreateFromHexColor(std::string {strColor.substr(1)});
 }
 
 std::optional<Color> pragma::gui::StyleProperty::GetColor() const
 {
-	if (auto colorStr = GetValue<udm::String>(); colorStr)
-	{
+	if(auto colorStr = GetValue<udm::String>(); colorStr) {
 		auto color = string_to_color(*colorStr);
-		if (color)
+		if(color)
 			return color;
 	}
-	else if (auto a = GetArrayValues<udm::UInt8>(); a)
-	{
+	else if(auto a = GetArrayValues<udm::UInt8>(); a) {
 		std::array<uint8_t, 4> color {255, 255, 255, 255};
-		for (size_t i=0;i<pragma::math::min(a->size(), static_cast<size_t>(4));++i)
+		for(size_t i = 0; i < pragma::math::min(a->size(), static_cast<size_t>(4)); ++i)
 			color[i] = (*a)[i];
 		return Color {color[0], color[1], color[2], color[3]};
 	}
@@ -1083,16 +1067,16 @@ std::optional<Color> pragma::gui::StyleProperty::GetColor() const
 std::optional<pragma::gui::StyleProperty> pragma::gui::StyleProperty::FindProperty(std::string_view name) const
 {
 	auto &j = get_json_data(property);
-	if (!j.is_object())
+	if(!j.is_object())
 		return {};
 	auto &o = j.get_object();
 	auto it = o.find(name);
-	if (it == o.end())
+	if(it == o.end())
 		return {};
 	return StyleProperty {name, &it->second};
 }
 
-void pragma::gui::StyleProperty::ToUdmData(const udm::PropertyWrapper &udmData) const { to_udm_object(*static_cast<const glz::generic_u64*>(property), udmData); }
+void pragma::gui::StyleProperty::ToUdmData(const udm::PropertyWrapper &udmData) const { to_udm_object(*static_cast<const glz::generic_u64 *>(property), udmData); }
 
 std::string pragma::gui::StyleProperty::DumpToString() const
 {
@@ -1104,19 +1088,19 @@ std::string pragma::gui::StyleProperty::DumpToString() const
 std::optional<std::vector<pragma::gui::StyleProperty>> pragma::gui::StyleProperty::GetArrayProperties() const
 {
 	auto &j = get_json_data(property);
-	if (!j.is_array())
+	if(!j.is_array())
 		return {};
 	auto &a = j.get_array();
 	std::vector<StyleProperty> childProps {};
 	childProps.reserve(a.size());
-	for (auto &child : a)
+	for(auto &child : a)
 		childProps.push_back({{}, &child});
 	return childProps;
 }
 std::optional<std::vector<pragma::gui::StyleProperty>> pragma::gui::StyleProperty::GetArrayProperties(std::string_view name) const
 {
 	auto childProp = FindProperty(name);
-	if (!childProp)
+	if(!childProp)
 		return {};
 	return childProp->GetArrayProperties();
 }
@@ -1163,80 +1147,68 @@ static std::optional<pragma::platform::Cursor::Shape> to_cursor_enum(std::string
 
 static bool is_match(pragma::gui::types::WIBase &child, std::string_view matchName)
 {
-	if (child.HasStyleClass(matchName))
+	if(child.HasStyleClass(matchName))
 		return true;
 	auto &childName = child.GetName();
-	if (childName == matchName)
+	if(childName == matchName)
 		return true;
 	auto childClass = child.GetClass();
 	return pragma::string::compare<std::string_view>(childClass.str, matchName, false);
 }
 
-static void collect_descendants(pragma::gui::types::WIBase &currentParent, std::string_view matchName, bool isDirectOnly, std::vector<pragma::gui::types::WIBase*> &results)
+static void collect_descendants(pragma::gui::types::WIBase &currentParent, std::string_view matchName, bool isDirectOnly, std::vector<pragma::gui::types::WIBase *> &results)
 {
 	auto &descendants = *currentParent.GetChildren();
-	for (auto &hChild : descendants)
-	{
-		if (!hChild.IsValid())
+	for(auto &hChild : descendants) {
+		if(!hChild.IsValid())
 			continue;
 		auto &child = *hChild;
-		if (is_match(child, matchName))
-		{
-			if (results.size() == results.capacity())
-				results.reserve(results.size() *2 +10);
+		if(is_match(child, matchName)) {
+			if(results.size() == results.capacity())
+				results.reserve(results.size() * 2 + 10);
 			results.push_back(&child);
 		}
-		if (!isDirectOnly)
+		if(!isDirectOnly)
 			collect_descendants(child, matchName, isDirectOnly, results);
 	}
 }
 
-static std::vector<pragma::gui::types::WIBase*> find_matching_descendants(pragma::gui::types::WIBase &parent, std::string_view selector)
+static std::vector<pragma::gui::types::WIBase *> find_matching_descendants(pragma::gui::types::WIBase &parent, std::string_view selector)
 {
 	auto isDirectOnly = false;
 	std::string matchName {selector};
 
 	// ">" can be used to target direct child only
-	if (!matchName.empty() && matchName.front() == '>')
-	{
+	if(!matchName.empty() && matchName.front() == '>') {
 		isDirectOnly = true;
 		// Strip '>' and trim
 		matchName.erase(matchName.begin());
 		pragma::string::remove_whitespace(matchName);
 	}
 
-	std::vector<pragma::gui::types::WIBase*> results;
+	std::vector<pragma::gui::types::WIBase *> results;
 	collect_descendants(parent, matchName, isDirectOnly, results);
 	return results;
 }
 
-struct DimensionInfo
-{
-	enum class Type : uint8_t
-	{
-		Undefined = 0,
-		Value,
-		Percentage,
-		Auto
-	};
+struct DimensionInfo {
+	enum class Type : uint8_t { Undefined = 0, Value, Percentage, Auto };
 	float value = 0.f;
 	Type type = Type::Undefined;
 };
 
 static DimensionInfo parse_dimension(const pragma::gui::StyleProperty &prop)
 {
-	if (auto str = prop.GetValue<udm::String>(); str)
-	{
-		if (*str == "auto")
-			return {{},DimensionInfo::Type::Auto};
-		if (!str->empty() && str->back() == '%')
-		{
-			auto pc = str->substr(0, str->length() -1);
-			return {pragma::string::to_int(pc) /100.f, DimensionInfo::Type::Percentage};
+	if(auto str = prop.GetValue<udm::String>(); str) {
+		if(*str == "auto")
+			return {{}, DimensionInfo::Type::Auto};
+		if(!str->empty() && str->back() == '%') {
+			auto pc = str->substr(0, str->length() - 1);
+			return {pragma::string::to_int(pc) / 100.f, DimensionInfo::Type::Percentage};
 		}
 		return {pragma::string::to_int(*str), DimensionInfo::Type::Value};
 	}
-	if (auto val = prop.GetValue<udm::Int32>(); val)
+	if(auto val = prop.GetValue<udm::Int32>(); val)
 		return {*val, DimensionInfo::Type::Value};
 	return {0, DimensionInfo::Type::Undefined};
 }
@@ -1244,50 +1216,47 @@ static DimensionInfo parse_dimension(const pragma::gui::StyleProperty &prop)
 static void apply_dimensions(pragma::gui::types::WIBase &el, const pragma::gui::Style &style)
 {
 	DimensionInfo x {};
-	if (auto xprop = style.FindProperty("x"); xprop)
+	if(auto xprop = style.FindProperty("x"); xprop)
 		x = parse_dimension(*xprop);
 	DimensionInfo y {};
-	if (auto yprop = style.FindProperty("y"); yprop)
+	if(auto yprop = style.FindProperty("y"); yprop)
 		y = parse_dimension(*yprop);
 	DimensionInfo w {};
-	if (auto wprop = style.FindProperty("width"); wprop)
+	if(auto wprop = style.FindProperty("width"); wprop)
 		w = parse_dimension(*wprop);
 	DimensionInfo h {};
-	if (auto hprop = style.FindProperty("height"); hprop)
+	if(auto hprop = style.FindProperty("height"); hprop)
 		h = parse_dimension(*hprop);
 
 	auto origSize = el.GetSize();
-	auto applyDimension = [&el](pragma::gui::Axis axis, const DimensionInfo &pos, const DimensionInfo &size, pragma::gui::Anchor::Edge edge0, pragma::gui::Anchor::Edge edge1)
-	{
-		if (pos.type == DimensionInfo::Type::Percentage)
-		{
+	auto applyDimension = [&el](pragma::gui::Axis axis, const DimensionInfo &pos, const DimensionInfo &size, pragma::gui::Anchor::Edge edge0, pragma::gui::Anchor::Edge edge1) {
+		if(pos.type == DimensionInfo::Type::Percentage) {
 			el.ApplyDimensionPos(axis, 0);
 			el.SetAnchor(edge0, pos.value);
 			el.SetAnchorEdgeEnabled(edge0, true);
 		}
-		else if (pos.type == DimensionInfo::Type::Value)
+		else if(pos.type == DimensionInfo::Type::Value)
 			el.ApplyDimensionPos(axis, pos.value);
 
-		if (size.type == DimensionInfo::Type::Percentage)
-		{
+		if(size.type == DimensionInfo::Type::Percentage) {
 			// To make % width work dynamically, we need a left anchor to base the right anchor on
 			float baseStart = 0.f;
-			if (pos.type == DimensionInfo::Type::Percentage)
+			if(pos.type == DimensionInfo::Type::Percentage)
 				baseStart = pos.value;
 
 			auto *parent = el.GetParent();
-			if (parent)
-				el.ApplyDimensionSize(axis, pragma::math::round(parent->GetDimensionSize(axis) *size.value));
+			if(parent)
+				el.ApplyDimensionSize(axis, pragma::math::round(parent->GetDimensionSize(axis) * size.value));
 
-			if (pos.type != DimensionInfo::Type::Percentage) {
+			if(pos.type != DimensionInfo::Type::Percentage) {
 				el.SetAnchor(edge0, baseStart);
 				el.SetAnchorEdgeEnabled(edge0, true);
 			}
 			// Set Right anchor dynamically
-			el.SetAnchor(edge1, baseStart +size.value);
+			el.SetAnchor(edge1, baseStart + size.value);
 			el.SetAnchorEdgeEnabled(edge1, true);
 		}
-		else if (size.type == DimensionInfo::Type::Value)
+		else if(size.type == DimensionInfo::Type::Value)
 			el.ApplyDimensionSize(axis, size.value);
 	};
 	applyDimension(pragma::gui::Axis::X, x, w, pragma::gui::Anchor::Edge::Left, pragma::gui::Anchor::Edge::Right);
@@ -1295,17 +1264,14 @@ static void apply_dimensions(pragma::gui::types::WIBase &el, const pragma::gui::
 
 	auto wIsAuto = (w.type == DimensionInfo::Type::Auto);
 	auto hIsAuto = (h.type == DimensionInfo::Type::Auto);
-	if (wIsAuto != hIsAuto)
-	{
-		auto aspectRatio = (origSize.y > 0) ? (origSize.x /static_cast<float>(origSize.y)) : 0.f;
-		if (wIsAuto)
-		{
-			auto w = el.GetHeight() *aspectRatio;
+	if(wIsAuto != hIsAuto) {
+		auto aspectRatio = (origSize.y > 0) ? (origSize.x / static_cast<float>(origSize.y)) : 0.f;
+		if(wIsAuto) {
+			auto w = el.GetHeight() * aspectRatio;
 			el.ApplyWidth(w);
 		}
-		else
-		{
-			auto h = (aspectRatio > 0.0001f) ? (el.GetWidth() /aspectRatio) : 0.f;
+		else {
+			auto h = (aspectRatio > 0.0001f) ? (el.GetWidth() / aspectRatio) : 0.f;
 			el.ApplyHeight(h);
 		}
 	}
@@ -1318,10 +1284,8 @@ static void apply_dimensions(pragma::gui::types::WIBase &el, const pragma::gui::
 	}
 }
 
-struct AlignInfo
-{
-	struct EdgeInfo
-	{
+struct AlignInfo {
+	struct EdgeInfo {
 		std::string_view identifier;
 		std::string_view marginIdentifier;
 		pragma::gui::Anchor::Edge edge;
@@ -1339,41 +1303,35 @@ static void apply_anchor_align(pragma::gui::types::WIBase &el, const pragma::gui
 
 	std::optional<int32_t> marginStart {};
 	std::optional<int32_t> marginEnd {};
-	if (marginHandled)
-	{
+	if(marginHandled) {
 		marginStart = 0;
 		marginEnd = 0;
 	}
-	else
-	{
+	else {
 		marginStart = style.GetPropertyValue<udm::Int32>(start.marginIdentifier);
 		marginEnd = style.GetPropertyValue<udm::Int32>(end.marginIdentifier);
 	}
 
-	if (alignValue == start.identifier)
-	{
+	if(alignValue == start.identifier) {
 		el.SetAnchor(start.edge, 0.f);
 		el.SetAnchor(end.edge, 0.f);
 		el.SetAnchorEdgeEnabled(start.edge, true);
 		el.SetAnchorOffset(start.edge, marginStart ? *marginStart : 0);
 	}
-	else if (alignValue == end.identifier)
-	{
+	else if(alignValue == end.identifier) {
 		el.SetAnchor(start.edge, 1.f);
 		el.SetAnchor(end.edge, 1.f);
 		el.SetAnchorEdgeEnabled(end.edge, true);
 		el.SetAnchorOffset(end.edge, marginEnd ? -*marginEnd : 0);
 	}
-	else if (alignValue == "center")
-	{
+	else if(alignValue == "center") {
 		auto offset = style.GetPropertyValue<udm::Int32>(alignInfo.offsetIdentifier);
-		if (alignInfo.horizontal)
+		if(alignInfo.horizontal)
 			el.SetAnchorHorizontalCenter(offset ? *offset : 0);
 		else
 			el.SetAnchorVerticalCenter(offset ? *offset : 0);
 	}
-	else if (alignValue == "stretch")
-	{
+	else if(alignValue == "stretch") {
 		el.SetAnchor(start.edge, 0.f);
 		el.SetAnchor(end.edge, 1.f);
 		el.SetAnchorEdgeEnabled(start.edge, true);
@@ -1387,8 +1345,7 @@ static void apply_background(pragma::gui::types::WIBase &el, const pragma::gui::
 {
 	if(!style.FindProperty("background") && !style.FindProperty("backgroundColor"))
 		return; // Early exit
-	struct BackgroundInfo
-	{
+	struct BackgroundInfo {
 		std::optional<Color> color {};
 		std::optional<uint8_t> alpha {};
 		std::optional<udm::Int32> borderThickness {};
@@ -1397,61 +1354,51 @@ static void apply_background(pragma::gui::types::WIBase &el, const pragma::gui::
 		std::optional<pragma::gui::StyleProperty> gradient {};
 		std::optional<std::string> nineSliceMaterial {};
 
-		operator bool() const
-		{
-			return color || alpha || borderThickness || borderColor || cornerRadii || gradient || nineSliceMaterial;
-		}
+		operator bool() const { return color || alpha || borderThickness || borderColor || cornerRadii || gradient || nineSliceMaterial; }
 	};
 	BackgroundInfo bgInfo {};
-	if (auto bgColorProp = style.FindProperty("backgroundColor"); bgColorProp)
+	if(auto bgColorProp = style.FindProperty("backgroundColor"); bgColorProp)
 		bgInfo.color = bgColorProp->GetColor();
 
-	if (auto bg = style.GetPropertyValue<udm::String>("background", false); bg)
-	{
+	if(auto bg = style.GetPropertyValue<udm::String>("background", false); bg) {
 		auto color = string_to_color(*bg);
-		if (color)
+		if(color)
 			bgInfo.color = color;
 		else
 			style.LogInvalidProperty("background");
 	}
-	else if (auto background = style.FindProperty("background"); background)
-	{
+	else if(auto background = style.FindProperty("background"); background) {
 		bgInfo.borderThickness = background->GetValue<udm::Int32>("borderThickness");
-		if (bgInfo.borderThickness)
-		{
-			if (auto borderColorProp = background->FindProperty("borderColor"); borderColorProp)
+		if(bgInfo.borderThickness) {
+			if(auto borderColorProp = background->FindProperty("borderColor"); borderColorProp)
 				bgInfo.borderColor = borderColorProp->GetColor();
 		}
-		if (auto cornerRadiiProp = background->FindProperty("cornerRadii"); cornerRadiiProp)
+		if(auto cornerRadiiProp = background->FindProperty("cornerRadii"); cornerRadiiProp)
 			bgInfo.cornerRadii = cornerRadiiProp->UnpackSpacing();
-		if (auto colorProp = background->FindProperty("color"); colorProp)
+		if(auto colorProp = background->FindProperty("color"); colorProp)
 			bgInfo.color = colorProp->GetColor();
-		if (auto alphaProp = background->FindProperty("alpha"); alphaProp)
+		if(auto alphaProp = background->FindProperty("alpha"); alphaProp)
 			bgInfo.alpha = alphaProp->GetValue<udm::UInt8>();
 		bgInfo.gradient = background->FindProperty("gradient");
 		bgInfo.nineSliceMaterial = background->GetValue<udm::String>("nineSliceMaterial");
 	}
 
 	auto *bg = el.GetFirstChildByName("skin_background");
-	if (bgInfo)
-	{
+	if(bgInfo) {
 		std::string_view bgClass;
 		auto simpleBackground = bgInfo.nineSliceMaterial || (!bgInfo.borderThickness && !bgInfo.cornerRadii && !bgInfo.gradient);
 		if(bgInfo.nineSliceMaterial)
 			bgClass = "wi9slicerect";
 		else
 			bgClass = simpleBackground ? "wirect" : "styled_rect";
-		if (bg && pragma::string::compare(std::string_view{bg->GetClass()}, bgClass, false) == false)
-		{
+		if(bg && pragma::string::compare(std::string_view {bg->GetClass()}, bgClass, false) == false) {
 			bg->Remove();
 			bg = nullptr;
 		}
 
-		if (!bg)
-		{
-			bg = pragma::gui::WGUI::GetInstance().Create(std::string{bgClass});
-			if (bg)
-			{
+		if(!bg) {
+			bg = pragma::gui::WGUI::GetInstance().Create(std::string {bgClass});
+			if(bg) {
 				bg->SetName("skin_background");
 				bg->SetBackgroundElement(true);
 				bg->SetParent(&el);
@@ -1460,72 +1407,61 @@ static void apply_background(pragma::gui::types::WIBase &el, const pragma::gui::
 			}
 		}
 
-		if (bg)
-		{
+		if(bg) {
 			bg->SetVisible(true);
 			auto rgba = bgInfo.color ? bgInfo.color->ToVector4() : bg->GetColor().ToVector4();
 			if(bgInfo.alpha)
 				rgba.w = *bgInfo.alpha / 255.f;
 			pragma::gui::WGUI::GetInstance().GetAnimator().SetStyleValue(el, *bg, pragma::gui::AnimProperty::BackgroundColor, rgba);
 
-			if (auto *bgNineSlice = dynamic_cast<pragma::gui::types::WI9SliceRect*>(bg); bgInfo.nineSliceMaterial && bgNineSlice)
+			if(auto *bgNineSlice = dynamic_cast<pragma::gui::types::WI9SliceRect *>(bg); bgInfo.nineSliceMaterial && bgNineSlice)
 				bgNineSlice->SetMaterial(*bgInfo.nineSliceMaterial);
 
-			if (auto *bgStyled = dynamic_cast<pragma::gui::types::StyledRect*>(bg); !simpleBackground && bgStyled)
-			{
-				if (bgInfo.borderThickness)
-				{
+			if(auto *bgStyled = dynamic_cast<pragma::gui::types::StyledRect *>(bg); !simpleBackground && bgStyled) {
+				if(bgInfo.borderThickness) {
 					bgStyled->SetBorderThickness(*bgInfo.borderThickness);
-					if (bgInfo.borderColor)
+					if(bgInfo.borderColor)
 						pragma::gui::WGUI::GetInstance().GetAnimator().SetStyleValue(el, *bgStyled, pragma::gui::AnimProperty::BorderColor, bgInfo.borderColor->ToVector4());
 				}
 
-				if (bgInfo.cornerRadii)
-				{
+				if(bgInfo.cornerRadii) {
 					auto &radii = *bgInfo.cornerRadii;
-					pragma::gui::WGUI::GetInstance().GetAnimator().SetStyleValue(el, *bgStyled, pragma::gui::AnimProperty::CornerRadii, Vector4{radii[0], radii[1], radii[2], radii[3]});
+					pragma::gui::WGUI::GetInstance().GetAnimator().SetStyleValue(el, *bgStyled, pragma::gui::AnimProperty::CornerRadii, Vector4 {radii[0], radii[1], radii[2], radii[3]});
 				}
 
 				bgStyled->ClearGradient();
-				if (bgInfo.gradient)
-				{
+				if(bgInfo.gradient) {
 					auto gradientType = pragma::gui::types::StyledRect::GradientType::Linear;
-					if (auto gradientTypeStr = bgInfo.gradient->GetValue<udm::String>("type"); gradientTypeStr)
-					{
-						if (gradientTypeStr == "linear")
+					if(auto gradientTypeStr = bgInfo.gradient->GetValue<udm::String>("type"); gradientTypeStr) {
+						if(gradientTypeStr == "linear")
 							gradientType = pragma::gui::types::StyledRect::GradientType::Linear;
-						else if (gradientTypeStr == "radial")
-								gradientType = pragma::gui::types::StyledRect::GradientType::Radial;
+						else if(gradientTypeStr == "radial")
+							gradientType = pragma::gui::types::StyledRect::GradientType::Radial;
 						else
 							bgInfo.gradient->LogInvalid();
 					}
 					bgStyled->SetGradientType(gradientType);
 
-					if (auto start = bgInfo.gradient->GetArrayValues<udm::Float>("start"); start)
-					{
-						if (start->size() == 2)
-							bgStyled->SetGradientStart(::Vector2{(*start)[0], (*start)[1]});
+					if(auto start = bgInfo.gradient->GetArrayValues<udm::Float>("start"); start) {
+						if(start->size() == 2)
+							bgStyled->SetGradientStart(::Vector2 {(*start)[0], (*start)[1]});
 						else
 							bgInfo.gradient->LogInvalid();
 					}
-					if (auto end = bgInfo.gradient->GetArrayValues<udm::Float>("end"); end)
-					{
-						if (end->size() == 2)
-							bgStyled->SetGradientEnd(::Vector2{(*end)[0], (*end)[1]});
+					if(auto end = bgInfo.gradient->GetArrayValues<udm::Float>("end"); end) {
+						if(end->size() == 2)
+							bgStyled->SetGradientEnd(::Vector2 {(*end)[0], (*end)[1]});
 						else
 							bgInfo.gradient->LogInvalid();
 					}
-					if (auto stops = bgInfo.gradient->GetArrayProperties("stops"); stops)
-					{
+					if(auto stops = bgInfo.gradient->GetArrayProperties("stops"); stops) {
 						std::vector<pragma::gui::types::StyledRect::ColorStop> colorStops;
 						colorStops.reserve(stops->size());
-						for (auto &stop : *stops)
-						{
+						for(auto &stop : *stops) {
 							auto pos = stop.GetValue<udm::Float>("pos");
 							auto colorStr = stop.GetValue<udm::String>("color");
-							auto color = colorStr ? string_to_color(*colorStr) : std::optional<Color>{};
-							if (!pos || !color)
-							{
+							auto color = colorStr ? string_to_color(*colorStr) : std::optional<Color> {};
+							if(!pos || !color) {
 								stop.LogInvalid();
 								continue;
 							}
@@ -1537,39 +1473,36 @@ static void apply_background(pragma::gui::types::WIBase &el, const pragma::gui::
 			}
 		}
 	}
-	else if (bg)
+	else if(bg)
 		bg->SetVisible(false);
 }
 
 static void apply_outline(pragma::gui::types::WIBase &el, const pragma::gui::Style &style)
 {
 	auto *ol = el.GetFirstChildByName("skin_outline");
-	if (auto outlineWidth = style.GetPropertyValue<udm::Int32>("outlineWidth"); outlineWidth && *outlineWidth > 0)
-	{
-		if (!ol)
-		{
+	if(auto outlineWidth = style.GetPropertyValue<udm::Int32>("outlineWidth"); outlineWidth && *outlineWidth > 0) {
+		if(!ol) {
 			ol = pragma::gui::WGUI::GetInstance().Create<pragma::gui::types::WIOutlinedRect>(&el);
 			ol->SetName("skin_outline");
 			ol->SetBackgroundElement(true);
 			ol->SetZPos(10);
 			ol->SetAlignment(pragma::gui::Alignment::Fill);
 		}
-		static_cast<pragma::gui::types::WIOutlinedRect*>(ol)->SetOutlineWidth(*outlineWidth);
-		if (auto outlineColorProp = style.FindProperty("outlineColor"); outlineColorProp)
-		{
+		static_cast<pragma::gui::types::WIOutlinedRect *>(ol)->SetOutlineWidth(*outlineWidth);
+		if(auto outlineColorProp = style.FindProperty("outlineColor"); outlineColorProp) {
 			auto color = outlineColorProp->GetColor();
-			if (color)
+			if(color)
 				pragma::gui::WGUI::GetInstance().GetAnimator().SetStyleValue(el, *ol, pragma::gui::AnimProperty::OutlineColor, color->ToVector4());
 		}
 		ol->SetVisible(true);
 	}
-	else if (ol)
+	else if(ol)
 		ol->SetVisible(false);
 }
 
 void pragma::gui::ConfigSkin::ResolveConstant(std::string &value)
 {
-	if (value.empty() || value.front() != '$')
+	if(value.empty() || value.front() != '$')
 		return;
 	auto &constants = m_baseJsonSkin->GetConstants();
 	auto it = constants.find(value.substr(1));
@@ -1644,11 +1577,8 @@ static pragma::gui::TransitionSet parse_transitions(const pragma::gui::StyleProp
 	auto delay = prop.GetValue<udm::Float>("delay").value_or(0.f) / 1000.f;
 	auto assign = [&](pragma::gui::AnimProperty p, float ms) { set[static_cast<size_t>(p)] = pragma::gui::Transition {ms / 1000.f, delay, easingMode, easing}; };
 
-	static constexpr std::array<std::pair<std::string_view, pragma::gui::AnimProperty>, 8> keys {{
-		{"color", pragma::gui::AnimProperty::Color}, {"alpha", pragma::gui::AnimProperty::Alpha}, {"backgroundColor", pragma::gui::AnimProperty::BackgroundColor},
-		{"borderColor", pragma::gui::AnimProperty::BorderColor}, {"cornerRadii", pragma::gui::AnimProperty::CornerRadii}, {"outlineColor", pragma::gui::AnimProperty::OutlineColor},
-		{"position", pragma::gui::AnimProperty::Position}, {"translate", pragma::gui::AnimProperty::Translate}
-	}};
+	static constexpr std::array<std::pair<std::string_view, pragma::gui::AnimProperty>, 8> keys {{{"color", pragma::gui::AnimProperty::Color}, {"alpha", pragma::gui::AnimProperty::Alpha}, {"backgroundColor", pragma::gui::AnimProperty::BackgroundColor},
+	  {"borderColor", pragma::gui::AnimProperty::BorderColor}, {"cornerRadii", pragma::gui::AnimProperty::CornerRadii}, {"outlineColor", pragma::gui::AnimProperty::OutlineColor}, {"position", pragma::gui::AnimProperty::Position}, {"translate", pragma::gui::AnimProperty::Translate}}};
 	if(auto all = prop.GetValue<udm::Float>("all"); all) // all visual properties (except position)
 		for(auto &[name, p] : keys)
 			if(p != pragma::gui::AnimProperty::Position)
@@ -1665,23 +1595,18 @@ void pragma::gui::ConfigSkin::ApplyStyle(types::WIBase &el, Style &style) const
 	if(auto tr = style.FindProperty("transition"); tr)
 		anim.SetTransitions(el, parse_transitions(*tr));
 
-	if (auto styleProp = style.FindProperty("style"); styleProp)
-	{
-		if (auto styleStr = styleProp->GetValue<udm::String>(); styleStr)
-		{
+	if(auto styleProp = style.FindProperty("style"); styleProp) {
+		if(auto styleStr = styleProp->GetValue<udm::String>(); styleStr) {
 			auto it = style.propertyMap->properties.find("color");
-			if (it == style.propertyMap->properties.end())
+			if(it == style.propertyMap->properties.end())
 				style.propertyMap->properties["color"] = *styleStr;
 		}
-		else
-		{
+		else {
 			auto &j = *static_cast<const glz::generic_u64 *>(styleProp->property);
-			if (j.is_object())
-			{
-				for(auto &[key, child] : j.get_object())
-				{
+			if(j.is_object()) {
+				for(auto &[key, child] : j.get_object()) {
 					auto it = style.propertyMap->properties.find(key);
-					if (it != style.propertyMap->properties.end())
+					if(it != style.propertyMap->properties.end())
 						continue;
 					style.propertyMap->properties[key] = child;
 				}
@@ -1689,27 +1614,24 @@ void pragma::gui::ConfigSkin::ApplyStyle(types::WIBase &el, Style &style) const
 		}
 	}
 
-	if (auto colorProp = style.FindProperty("color"); colorProp)
-	{
+	if(auto colorProp = style.FindProperty("color"); colorProp) {
 		auto color = colorProp->GetColor();
-		if (color)
+		if(color)
 			WGUI::GetInstance().GetAnimator().SetStyleValue(el, el, AnimProperty::Color, color->ToVector3());
 	}
 
-	if (auto alphaProp = style.FindProperty("alpha"); alphaProp)
-	{
+	if(auto alphaProp = style.FindProperty("alpha"); alphaProp) {
 		auto alpha = alphaProp->GetValue<udm::UInt8>();
-		if (alpha)
-			WGUI::GetInstance().GetAnimator().SetStyleValue(el, el, AnimProperty::Alpha, *alpha /static_cast<float>(std::numeric_limits<uint8_t>::max()));
+		if(alpha)
+			WGUI::GetInstance().GetAnimator().SetStyleValue(el, el, AnimProperty::Alpha, *alpha / static_cast<float>(std::numeric_limits<uint8_t>::max()));
 	}
 
-	if (auto visible = style.GetPropertyValue<udm::Boolean>("visible"); visible)
+	if(auto visible = style.GetPropertyValue<udm::Boolean>("visible"); visible)
 		el.SetVisible(*visible);
-	if (auto zIndex = style.GetPropertyValue<udm::Int32>("zIndex"); zIndex)
+	if(auto zIndex = style.GetPropertyValue<udm::Int32>("zIndex"); zIndex)
 		el.SetZPos(*zIndex);
-	if (auto cursor = style.GetPropertyValue<udm::String>("cursor"); cursor)
-	{
-		if (auto cursorEnum = to_cursor_enum(*cursor); cursorEnum)
+	if(auto cursor = style.GetPropertyValue<udm::String>("cursor"); cursor) {
+		if(auto cursorEnum = to_cursor_enum(*cursor); cursorEnum)
 			el.SetCursor(*cursorEnum);
 		else
 			style.LogInvalidProperty("cursor");
@@ -1717,85 +1639,73 @@ void pragma::gui::ConfigSkin::ApplyStyle(types::WIBase &el, Style &style) const
 
 	el.ApplyStyle(style);
 
-	if (auto minWidth = style.GetPropertyValue<udm::Int32>("minWidth"); minWidth)
+	if(auto minWidth = style.GetPropertyValue<udm::Int32>("minWidth"); minWidth)
 		el.SetMinWidth(*minWidth);
-	if (auto maxWidth = style.GetPropertyValue<udm::Int32>("maxWidth"); maxWidth)
+	if(auto maxWidth = style.GetPropertyValue<udm::Int32>("maxWidth"); maxWidth)
 		el.SetMaxWidth(*maxWidth);
-	if (auto minHeight = style.GetPropertyValue<udm::Int32>("minHeight"); minHeight)
+	if(auto minHeight = style.GetPropertyValue<udm::Int32>("minHeight"); minHeight)
 		el.SetMinHeight(*minHeight);
-	if (auto maxHeight = style.GetPropertyValue<udm::Int32>("maxHeight"); maxHeight)
+	if(auto maxHeight = style.GetPropertyValue<udm::Int32>("maxHeight"); maxHeight)
 		el.SetMaxHeight(*maxHeight);
 
 	apply_dimensions(el, style);
 
 	auto marginHandled = false;
-	if (auto *parent = dynamic_cast<types::FlexBox*>(el.GetParent()); parent)
-	{
+	if(auto *parent = dynamic_cast<types::FlexBox *>(el.GetParent()); parent) {
 		auto marginProp = style.FindProperty("margin");
 		auto marginLeft = style.GetPropertyValue<udm::Int32>("marginLeft");
 		auto marginRight = style.GetPropertyValue<udm::Int32>("marginRight");
 		auto marginTop = style.GetPropertyValue<udm::Int32>("marginTop");
 		auto marginBottom = style.GetPropertyValue<udm::Int32>("marginBottom");
-		if (marginProp || marginLeft || marginRight || marginTop || marginBottom)
-		{
+		if(marginProp || marginLeft || marginRight || marginTop || marginBottom) {
 			std::array<int32_t, 4> margin {0, 0, 0, 0};
-			if (marginProp)
+			if(marginProp)
 				margin = marginProp->UnpackSpacing();
-			if (marginLeft)   margin[0] = *marginLeft;
-			if (marginRight)  margin[1] = *marginRight;
-			if (marginTop)    margin[2] = *marginTop;
-			if (marginBottom) margin[3] = *marginBottom;
+			if(marginLeft)
+				margin[0] = *marginLeft;
+			if(marginRight)
+				margin[1] = *marginRight;
+			if(marginTop)
+				margin[2] = *marginTop;
+			if(marginBottom)
+				margin[3] = *marginBottom;
 			parent->SetChildMargin(el, margin[0], margin[1], margin[2], margin[3]);
 		}
 		marginHandled = true;
 	}
 
-	if (auto align = style.GetPropertyValue<udm::String>("align"); align)
-	{
-		if (auto it = style.propertyMap->properties.find("alignX"); it == style.propertyMap->properties.end())
+	if(auto align = style.GetPropertyValue<udm::String>("align"); align) {
+		if(auto it = style.propertyMap->properties.find("alignX"); it == style.propertyMap->properties.end())
 			style.propertyMap->properties["alignX"] = *align;
-		if (auto it = style.propertyMap->properties.find("alignY"); it == style.propertyMap->properties.end())
+		if(auto it = style.propertyMap->properties.find("alignY"); it == style.propertyMap->properties.end())
 			style.propertyMap->properties["alignY"] = *align;
 	}
 
 	auto alignX = style.GetPropertyValue<udm::String>("alignX");
 	auto alignY = style.GetPropertyValue<udm::String>("alignY");
-	if (alignX || alignY)
-	{
+	if(alignX || alignY) {
 		el.ClearAnchor();
 
-		if (alignX)
-		{
-			constexpr AlignInfo alignInfoX {
-				{"left", "marginLeft", Anchor::Edge::Left},
-				{"right", "marginRight", Anchor::Edge::Right},
-				"offsetX", true
-			};
+		if(alignX) {
+			constexpr AlignInfo alignInfoX {{"left", "marginLeft", Anchor::Edge::Left}, {"right", "marginRight", Anchor::Edge::Right}, "offsetX", true};
 			apply_anchor_align(el, style, alignInfoX, *alignX, marginHandled);
 		}
 
-		if (alignY)
-		{
-			constexpr AlignInfo alignInfoY {
-				{"top", "marginTop", Anchor::Edge::Top},
-				{"bottom", "marginBottom", Anchor::Edge::Bottom},
-				"offsetY", false
-			};
+		if(alignY) {
+			constexpr AlignInfo alignInfoY {{"top", "marginTop", Anchor::Edge::Top}, {"bottom", "marginBottom", Anchor::Edge::Bottom}, "offsetY", false};
 			apply_anchor_align(el, style, alignInfoY, *alignY, marginHandled);
 		}
 
 		el.UpdateAnchorTransform();
 	}
 
-	if (auto flex = style.GetPropertyValue<udm::Float>("flex"); flex)
-	{
-		auto *parent = dynamic_cast<types::FlexBox*>(el.GetParent());
-		if (parent)
-		{
+	if(auto flex = style.GetPropertyValue<udm::Float>("flex"); flex) {
+		auto *parent = dynamic_cast<types::FlexBox *>(el.GetParent());
+		if(parent) {
 			parent->SetChildFlex(el, *flex);
-			if (parent->IsHorizontalBox())
+			if(parent->IsHorizontalBox())
 				parent->SetFixedWidth(true);
-			if (parent->IsVerticalBox())
+			if(parent->IsVerticalBox())
 				parent->SetFixedHeight(true);
 		}
 	}
@@ -1803,11 +1713,9 @@ void pragma::gui::ConfigSkin::ApplyStyle(types::WIBase &el, Style &style) const
 	apply_background(el, style);
 	apply_outline(el, style);
 
-	for (auto &[selector, childStyle] : style.descendants)
-	{
+	for(auto &[selector, childStyle] : style.descendants) {
 		auto matchingDescendants = find_matching_descendants(el, selector);
-		for (auto &child : matchingDescendants)
-		{
+		for(auto &child : matchingDescendants) {
 			// TODO: Do we need this here?
 			/*if childStyle.margin then
 				local immediateParent = child:GetParent()
@@ -1820,18 +1728,14 @@ void pragma::gui::ConfigSkin::ApplyStyle(types::WIBase &el, Style &style) const
 		}
 	}
 
-	for (auto &[decName, decStyle] : style.decorators)
-	{
-		std::string internalName = "skin_dec_" +decName;
+	for(auto &[decName, decStyle] : style.decorators) {
+		std::string internalName = "skin_dec_" + decName;
 		auto *decEl = el.GetFirstChildByName(internalName);
-		if (!decEl)
-		{
+		if(!decEl) {
 			auto type = decStyle.GetPropertyValue<udm::String>("type");
-			if (type)
-			{
+			if(type) {
 				decEl = WGUI::GetInstance().Create(*type, &el);
-				if (decEl)
-				{
+				if(decEl) {
 					decEl->SetName(internalName);
 					decEl->SetBackgroundElement(true, false);
 					decEl->SetZPos(-80);
@@ -1843,8 +1747,7 @@ void pragma::gui::ConfigSkin::ApplyStyle(types::WIBase &el, Style &style) const
 				WGUI::GetInstance().Log(std::format("Failed to create decorator: No decorator type specified!"), util::LogSeverity::Warning);
 		}
 
-		if (decEl)
-		{
+		if(decEl) {
 			decEl->SetVisible(true);
 			ApplyStyle(*decEl, decStyle);
 		}
@@ -1854,8 +1757,7 @@ void pragma::gui::ConfigSkin::ApplyStyle(types::WIBase &el, Style &style) const
 void pragma::gui::JsonSkinBase::ClearCache(types::WIBase &el)
 {
 	auto it = m_cacheData.find(&el);
-	if (it == m_cacheData.end())
+	if(it == m_cacheData.end())
 		return;
 	m_cacheData.erase(it);
 }
-

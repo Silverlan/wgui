@@ -38,7 +38,7 @@ void pragma::gui::types::WIText::UpdateSubLines()
 bool pragma::gui::types::WIText::BreakLineByWidth(uint32_t lineIndex, string::ShiftOffset &lineShift)
 {
 	auto maxWidth = GetWidth();
-	if (auto w = GetMaxWidth(); w)
+	if(auto w = GetMaxWidth(); w)
 		maxWidth = *w;
 	if(m_autoBreak == AutoBreak::NONE || math::min(maxWidth, GetWidth()) == 0 || lineIndex >= m_lineInfos.size() || m_lineInfos.at(lineIndex).wpLine.expired())
 		return false;
@@ -141,7 +141,7 @@ void pragma::gui::types::WIText::SetText(const string::Utf8StringArg &inText)
 	if(!m_prefix.empty())
 		text = string::Utf8String {m_prefix} + text->to_str();
 	if(!m_suffix.empty())
-		text = text->to_str() +string::Utf8String {m_suffix};
+		text = text->to_str() + string::Utf8String {m_suffix};
 	CallCallbacks<void, std::reference_wrapper<string::Utf8StringArg>>("TranslateText", std::reference_wrapper<string::Utf8StringArg>(text));
 	if(IsDirty() == false && *m_text == *text)
 		return;

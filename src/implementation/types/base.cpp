@@ -235,7 +235,7 @@ void pragma::gui::types::WIBase::SetElementStateFlags(ElementStateFlags state) {
 pragma::gui::ElementStateFlags pragma::gui::types::WIBase::GetElementStateFlags() const { return m_elementStateFlags; }
 void pragma::gui::types::WIBase::SetElementState(ElementStateFlags state, bool enabled)
 {
-	if (!std::has_single_bit(math::to_integral(state)))
+	if(!std::has_single_bit(math::to_integral(state)))
 		throw std::invalid_argument {"Only single-bit flag is allowed."};
 	if(enabled == math::is_flag_set(m_elementStateFlags, state))
 		return;
@@ -384,8 +384,7 @@ void pragma::gui::types::WIBase::SetY(int y, ChangeSource changeSource)
 }
 void pragma::gui::types::WIBase::SetDimensionPos(Axis axis, int value, ChangeSource changeSource)
 {
-	switch (axis)
-	{
+	switch(axis) {
 	case Axis::X:
 		return SetX(value, changeSource);
 	case Axis::Y:
@@ -394,8 +393,7 @@ void pragma::gui::types::WIBase::SetDimensionPos(Axis axis, int value, ChangeSou
 }
 int32_t pragma::gui::types::WIBase::GetDimensionPos(Axis axis) const
 {
-	switch (axis)
-	{
+	switch(axis) {
 	case Axis::X:
 		return GetX();
 	case Axis::Y:
@@ -408,8 +406,7 @@ void pragma::gui::types::WIBase::ApplyX(int x) { SetX(x, ChangeSource::Layout); 
 void pragma::gui::types::WIBase::ApplyY(int y) { SetY(y, ChangeSource::Layout); }
 void pragma::gui::types::WIBase::ApplyDimensionPos(Axis axis, int value)
 {
-	switch (axis)
-	{
+	switch(axis) {
 	case Axis::X:
 		return ApplyX(value);
 	case Axis::Y:
@@ -441,8 +438,7 @@ void pragma::gui::types::WIBase::SetHeight(int h, bool keepRatio, ChangeSource c
 }
 void pragma::gui::types::WIBase::SetDimensionSize(Axis axis, int value, bool keepRatio, ChangeSource changeSource)
 {
-	switch (axis)
-	{
+	switch(axis) {
 	case Axis::X:
 		return SetWidth(value, keepRatio, changeSource);
 	case Axis::Y:
@@ -451,8 +447,7 @@ void pragma::gui::types::WIBase::SetDimensionSize(Axis axis, int value, bool kee
 }
 int32_t pragma::gui::types::WIBase::GetDimensionSize(Axis axis) const
 {
-	switch (axis)
-	{
+	switch(axis) {
 	case Axis::X:
 		return GetWidth();
 	case Axis::Y:
@@ -475,8 +470,7 @@ void pragma::gui::types::WIBase::ApplyHeight(int h)
 }
 void pragma::gui::types::WIBase::ApplyDimensionSize(Axis axis, int value)
 {
-	switch (axis)
-	{
+	switch(axis) {
 	case Axis::X:
 		return ApplyWidth(value);
 	case Axis::Y:
@@ -1148,7 +1142,7 @@ void pragma::gui::types::WIBase::ClampSize()
 	auto newSize = curSize;
 	newSize.x = ClampWidth(newSize.x);
 	newSize.y = ClampHeight(newSize.y);
-	if (newSize == curSize)
+	if(newSize == curSize)
 		return;
 	SetSize(newSize.x, newSize.y, ChangeSource::Layout);
 }
@@ -1188,14 +1182,14 @@ void pragma::gui::types::WIBase::SetMaxSize(Vector2i size)
 int32_t pragma::gui::types::WIBase::ClampWidth(int32_t w) const
 {
 	w = math::max(w, m_minSize.x);
-	if (m_maxWidth)
+	if(m_maxWidth)
 		w = math::min(w, *m_maxWidth);
 	return w;
 }
 int32_t pragma::gui::types::WIBase::ClampHeight(int32_t h) const
 {
 	h = math::max(h, m_minSize.y);
-	if (m_maxHeight)
+	if(m_maxHeight)
 		h = math::min(h, *m_maxHeight);
 	return h;
 }
@@ -1337,7 +1331,7 @@ void pragma::gui::types::WIBase::ApplySkin(WISkin *skin)
 	if(math::is_flag_set(m_stateFlags, StateFlags::SkinCallbacksEnabled))
 		CallCallbacks<void>("OnSkinApplied");
 
-	if (oldSkin != m_skin)
+	if(oldSkin != m_skin)
 		OnSkinChanged();
 }
 void pragma::gui::types::WIBase::SetSkinCallbacksEnabled(bool enabled) { math::set_flag(m_stateFlags, StateFlags::SkinCallbacksEnabled, enabled); }
@@ -1740,7 +1734,7 @@ bool pragma::gui::types::WIBase::IsStretchedByAnchorX() const
 	// The only exception is if the left and right anchor values are the same, in which case
 	// the anchor only defines the element's x position and has no effect on its width.
 	if(IsAnchorEdgeEnabled(Anchor::Edge::Left) && IsAnchorEdgeEnabled(Anchor::Edge::Right)) {
-		if(math::abs(m_anchor->right -m_anchor->left) < 0.001f)
+		if(math::abs(m_anchor->right - m_anchor->left) < 0.001f)
 			return false;
 		return true;
 	}
@@ -1752,7 +1746,7 @@ bool pragma::gui::types::WIBase::IsStretchedByAnchorY() const
 	// The only exception is if the top and bottom anchor values are the same, in which case
 	// the anchor only defines the element's y position and has no effect on its height.
 	if(IsAnchorEdgeEnabled(Anchor::Edge::Top) && IsAnchorEdgeEnabled(Anchor::Edge::Bottom)) {
-		if(math::abs(m_anchor->bottom -m_anchor->top) < 0.001f)
+		if(math::abs(m_anchor->bottom - m_anchor->top) < 0.001f)
 			return false;
 		return true;
 	}
@@ -2150,7 +2144,7 @@ bool pragma::gui::types::WIBase::DoPosInBounds(const Vector2 &pos) const
 	Vector2i startPos, size;
 	GetVisibleBounds(startPos, size);
 	startPos -= GetPos();
-	auto endPos = startPos +size;
+	auto endPos = startPos + size;
 	return pos.x >= startPos.x && pos.x < endPos.x && pos.y >= startPos.y && pos.y < endPos.y;
 }
 void pragma::gui::types::WIBase::Resize() { SetSize(GetSize()); }

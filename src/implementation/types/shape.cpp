@@ -471,8 +471,7 @@ AlphaMode pragma::gui::types::WITexturedShape::GetAlphaMode() const { return m_a
 float pragma::gui::types::WITexturedShape::GetAlphaCutoff() const { return m_alphaCutoff; }
 void pragma::gui::types::WITexturedShape::ApplyStyle(Style &style)
 {
-	if (auto material = style.GetPropertyValue<udm::String>("material"); material)
-	{
+	if(auto material = style.GetPropertyValue<udm::String>("material"); material) {
 		SetMaterial(*material);
 		SizeToTexture();
 	}
@@ -568,7 +567,7 @@ void pragma::gui::types::WITexturedShape::Render(const DrawInfo &drawInfo, DrawS
 		prosper::ShaderBindState bindState {*drawInfo.commandBuffer};
 		if(pShaderCheap->RecordBeginDraw(bindState, drawState, drawInfo.size.x, drawInfo.size.y, stencilPipeline, math::is_flag_set(drawInfo.flags, DrawInfo::Flags::Msaa)) == true) {
 			pShaderCheap->RecordDraw(bindState,
-			  {ElementData{matDraw, col, ElementData::ToViewportSize(drawInfo.size)}, math::is_flag_set(m_stateFlags, StateFlags::AlphaOnly) ? 1 : 0, m_lod, m_channels.at(math::to_integral(shaders::ShaderTextured::Channel::Red)),
+			  {ElementData {matDraw, col, ElementData::ToViewportSize(drawInfo.size)}, math::is_flag_set(m_stateFlags, StateFlags::AlphaOnly) ? 1 : 0, m_lod, m_channels.at(math::to_integral(shaders::ShaderTextured::Channel::Red)),
 			    m_channels.at(math::to_integral(shaders::ShaderTextured::Channel::Green)), m_channels.at(math::to_integral(shaders::ShaderTextured::Channel::Blue)), m_channels.at(math::to_integral(shaders::ShaderTextured::Channel::Alpha))},
 			  *m_descSetTextureGroup->GetDescriptorSet(0u), testStencilLevel);
 			pShaderCheap->RecordEndDraw(bindState);

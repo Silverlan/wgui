@@ -35,7 +35,7 @@ void pragma::gui::WITextTagColor::Apply()
 	if(color.has_value() == false)
 		return;
 	if(s_colorBuffer == nullptr) {
-		constexpr uint32_t maxInstances = 128;  // Not an absolute limit, but exceeding it will trigger re-allocation
+		constexpr uint32_t maxInstances = 128; // Not an absolute limit, but exceeding it will trigger re-allocation
 		constexpr auto instanceSize = sizeof(Vector4) * types::WIText::MAX_CHARS_PER_BUFFER;
 		prosper::util::BufferCreateInfo createInfo {};
 		createInfo.usageFlags = prosper::BufferUsageFlags::VertexBufferBit | prosper::BufferUsageFlags::TransferDstBit;

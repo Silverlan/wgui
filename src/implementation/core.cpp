@@ -373,7 +373,7 @@ pragma::gui::types::WIRoot *pragma::gui::WGUI::FindRootElementUnderCursor() { re
 void pragma::gui::WGUI::SetLogHandler(const std::function<void(std::string_view, pragma::util::LogSeverity)> &logger) { m_logHandler = logger; }
 void pragma::gui::WGUI::Log(std::string_view msg, util::LogSeverity severity) const
 {
-	if (!m_logHandler)
+	if(!m_logHandler)
 		return;
 	m_logHandler(msg, severity);
 }
@@ -821,64 +821,60 @@ pragma::gui::WISkin *pragma::gui::WGUI::RegisterSkin(std::string id, std::unique
 
 pragma::gui::ConfigSkin *pragma::gui::WGUI::LoadSkin(std::string_view skinName)
 {
-	auto filePath = util::DirPath("scripts/ui/skins/") / std::string{skinName};
-	auto candidate = filePath.GetString() +".udm_b";
-	if (!fs::exists(candidate))
-		candidate = filePath.GetString() +".udm";
+	auto filePath = util::DirPath("scripts/ui/skins/") / std::string {skinName};
+	auto candidate = filePath.GetString() + ".udm_b";
+	if(!fs::exists(candidate))
+		candidate = filePath.GetString() + ".udm";
 	filePath = candidate;
 	auto &fileName = filePath.GetString();
 	auto f = fs::open_file(fileName, fs::FileMode::Read | fs::FileMode::Binary);
-	if (!f)
-	{
+	if(!f) {
 		Log(std::format("Failed to load json skin '{}': File not found!", fileName), util::LogSeverity::Error);
 		return nullptr;
 	}
-	if (!m_defaultSkinFactory)
-	{
+	if(!m_defaultSkinFactory) {
 		Log(std::format("Failed to load json skin '{}': No default skin factory defined!", fileName), util::LogSeverity::Error);
 		return nullptr;
 	}
 	auto *skin = m_defaultSkinFactory();
-	if (!skin)
-	{
+	if(!skin) {
 		Log(std::format("Failed to load json skin '{}': Skin factory failed to create skin!", fileName), util::LogSeverity::Error);
 		return nullptr;
 	}
-	auto pskin = std::unique_ptr<WISkin>{skin};
+	auto pskin = std::unique_ptr<WISkin> {skin};
 	auto fptr = std::make_unique<fs::File>(f);
-	if (auto result = skin->LoadUdm(std::move(fptr)); !result)
-	{
+	if(auto result = skin->LoadUdm(std::move(fptr)); !result) {
 		Log(std::format("Failed to load json skin '{}': {}", fileName, result.error()), util::LogSeverity::Error);
 		return nullptr;
 	}
-	RegisterSkin(std::string{skinName}, std::move(pskin));
+	RegisterSkin(std::string {skinName}, std::move(pskin));
 	return skin;
 }
 
-void pragma::gui::WGUI::SetDefaultSkinFactory(const std::function<ConfigSkin*()> &factory) { m_defaultSkinFactory = factory; }
+void pragma::gui::WGUI::SetDefaultSkinFactory(const std::function<ConfigSkin *()> &factory) { m_defaultSkinFactory = factory; }
 
 void pragma::gui::WGUI::SetSkin(std::string skin)
 {
-    string::to_lower(skin);
-    auto it = m_skins.find(skin);
-    if(m_skin != nullptr && it != m_skins.end() && it->second.get() == m_skin)
-        return;
+	string::to_lower(skin);
+	auto it = m_skins.find(skin);
+	if(m_skin != nullptr && it != m_skins.end() && it->second.get() == m_skin)
+		return;
 	for(auto &hEl : m_rootElements) {
 		if(hEl.IsValid() == false)
 			continue;
 		hEl->ResetSkin();
 	}
-    if(it == m_skins.end()) {
-        m_skin = nullptr;
-        return;
-    }
-    m_skin = it->second.get();
-    if(m_skin == nullptr)
-        return;
+	if(it == m_skins.end()) {
+		m_skin = nullptr;
+		return;
+	}
+	m_skin = it->second.get();
+	if(m_skin == nullptr)
+		return;
 	for(auto &hEl : m_rootElements) {
 		if(hEl.IsValid() == false)
 			continue;
-        hEl->ApplySkin(m_skin);
+		hEl->ApplySkin(m_skin);
 	}
 }
 pragma::gui::WISkin *pragma::gui::WGUI::GetSkin() { return m_skin; }

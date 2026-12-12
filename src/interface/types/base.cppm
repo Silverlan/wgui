@@ -531,8 +531,8 @@ export namespace pragma::gui {
 			mutable WIHandle m_parent = {};
 
 			// Animation
-			Vector2 m_translate {}; // static style offset ("translate")
-			Vector2 m_flipOffset {};  // used by layout transitions
+			Vector2 m_translate {};  // static style offset ("translate")
+			Vector2 m_flipOffset {}; // used by layout transitions
 			size_t m_firstLayoutFrame = std::numeric_limits<size_t>::max();
 
 			virtual void Render(const DrawInfo &drawInfo, DrawState &drawState, const Mat4 &matDraw, const Vector2 &scale = {1.f, 1.f}, uint32_t testStencilLevel = 0u, StencilPipeline stencilPipeline = StencilPipeline::Test);

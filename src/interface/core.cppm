@@ -261,7 +261,7 @@ export namespace pragma::gui {
 		}
 		WISkin *RegisterSkin(std::string id, std::unique_ptr<WISkin> &&skin);
 		ConfigSkin *LoadSkin(std::string_view skinName);
-		void SetDefaultSkinFactory(const std::function<ConfigSkin*()> &factory);
+		void SetDefaultSkinFactory(const std::function<ConfigSkin *()> &factory);
 		void SetSkin(std::string skin);
 		std::string GetSkinName();
 		WISkin *GetSkin();
@@ -316,7 +316,7 @@ export namespace pragma::gui {
 		std::unique_ptr<TypeFactory> m_typeFactory;
 		std::atomic<bool> m_lockedForDrawing = false;
 		WISkin *m_skin = nullptr;
-		std::function<ConfigSkin*()> m_defaultSkinFactory = nullptr;
+		std::function<ConfigSkin *()> m_defaultSkinFactory = nullptr;
 		bool m_bGUIUpdateRequired = false;
 		std::unordered_map<std::string, std::unique_ptr<WISkin>> m_skins = {};
 		std::weak_ptr<material::MaterialManager> m_matManager = {};

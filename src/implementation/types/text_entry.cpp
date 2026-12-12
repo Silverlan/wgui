@@ -89,7 +89,7 @@ void pragma::gui::types::WITextEntry::Initialize()
 	m_hContents = contents->GetHandle();
 
 	m_hBase = contents->CreateChild<WITextEntryBase>();
-	auto *pBase = static_cast<WITextEntryBase*>(m_hBase.get());
+	auto *pBase = static_cast<WITextEntryBase *>(m_hBase.get());
 	pBase->AddStyleClass("text-entry__field");
 	pBase->AddStyleClass("text-entry__field--single-line");
 	pBase->SetEntryFieldElement(this);
@@ -229,7 +229,7 @@ void pragma::gui::types::WITextEntry::SetCaretPos(int pos)
 	static_cast<WITextEntryBase *>(m_hBase.get())->SetCaretPos(pos);
 }
 pragma::gui::types::WIBase *pragma::gui::types::WITextEntry::GetCaretElement() { return m_hBase.IsValid() ? static_cast<WITextEntryBase *>(m_hBase.get())->GetCaretElement() : nullptr; }
-pragma::gui::types::WITextEntryBase *pragma::gui::types::WITextEntry::GetTextEntryBaseElement() { return static_cast<WITextEntryBase*>(m_hBase.get()); }
+pragma::gui::types::WITextEntryBase *pragma::gui::types::WITextEntry::GetTextEntryBaseElement() { return static_cast<WITextEntryBase *>(m_hBase.get()); }
 pragma::gui::types::WIBase *pragma::gui::types::WITextEntry::GetContentsElement() { return m_hContents.get(); }
 bool pragma::gui::types::WITextEntry::IsNumeric() const { return false; }
 bool pragma::gui::types::WITextEntry::IsMultiLine() const
