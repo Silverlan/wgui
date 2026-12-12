@@ -312,11 +312,14 @@ void pragma::gui::ConfigSkin::Initialize(types::WIBase &el)
 	if (!style)
 		return;
 	Initialize(el, *style);
+
+	WGUI::GetInstance().GetAnimator().MarkStyleChange();
 }
 void pragma::gui::ConfigSkin::Release(types::WIBase &el)
 {
 	WISkin::Release(el);
 	m_baseJsonSkin->ClearCache(el);
+	WGUI::GetInstance().GetAnimator().Cancel(el);
 }
 void pragma::gui::ConfigSkin::Initialize(types::WIBase &el, Style &style)
 {
@@ -1306,6 +1309,13 @@ static void apply_dimensions(pragma::gui::types::WIBase &el, const pragma::gui::
 			el.ApplyHeight(h);
 		}
 	}
+
+	if(auto tp = style.FindProperty("translate"); tp) {
+		if(auto v = tp->GetArrayValues<udm::Float>(); v && v->size() == 2)
+			pragma::gui::WGUI::GetInstance().GetAnimator().SetStyleValue(el, el, pragma::gui::AnimProperty::Translate, Vector2 {(*v)[0], (*v)[1]});
+		else
+			tp->LogInvalid();
+	}
 }
 
 struct AlignInfo
@@ -1431,7 +1441,7 @@ static void apply_background(pragma::gui::types::WIBase &el, const pragma::gui::
 			bgClass = "wi9slicerect";
 		else
 			bgClass = simpleBackground ? "wirect" : "styled_rect";
-		if (bg && pragma::string::compare(std::string_view{bg->GetClass()}, bgClass, false))
+		if (bg && pragma::string::compare(std::string_view{bg->GetClass()}, bgClass, false) == false)
 		{
 			bg->Remove();
 			bg = nullptr;
@@ -1453,10 +1463,10 @@ static void apply_background(pragma::gui::types::WIBase &el, const pragma::gui::
 		if (bg)
 		{
 			bg->SetVisible(true);
-			if (bgInfo.color)
-				bg->SetColor(*bgInfo.color);
-			if (bgInfo.alpha)
-				bg->SetAlpha(*bgInfo.alpha /static_cast<float>(std::numeric_limits<udm::UInt8>::max()));
+			auto rgba = bgInfo.color ? bgInfo.color->ToVector4() : bg->GetColor().ToVector4();
+			if(bgInfo.alpha)
+				rgba.w = *bgInfo.alpha / 255.f;
+			pragma::gui::WGUI::GetInstance().GetAnimator().SetStyleValue(el, *bg, pragma::gui::AnimProperty::BackgroundColor, rgba);
 
 			if (auto *bgNineSlice = dynamic_cast<pragma::gui::types::WI9SliceRect*>(bg); bgInfo.nineSliceMaterial && bgNineSlice)
 				bgNineSlice->SetMaterial(*bgInfo.nineSliceMaterial);
@@ -1467,13 +1477,13 @@ static void apply_background(pragma::gui::types::WIBase &el, const pragma::gui::
 				{
 					bgStyled->SetBorderThickness(*bgInfo.borderThickness);
 					if (bgInfo.borderColor)
-						bgStyled->SetBorderColor(*bgInfo.borderColor);
+						pragma::gui::WGUI::GetInstance().GetAnimator().SetStyleValue(el, *bgStyled, pragma::gui::AnimProperty::BorderColor, bgInfo.borderColor->ToVector4());
 				}
 
 				if (bgInfo.cornerRadii)
 				{
 					auto &radii = *bgInfo.cornerRadii;
-					bgStyled->SetCornerRadii(Vector4{radii[0], radii[1], radii[2], radii[3]});
+					pragma::gui::WGUI::GetInstance().GetAnimator().SetStyleValue(el, *bgStyled, pragma::gui::AnimProperty::CornerRadii, Vector4{radii[0], radii[1], radii[2], radii[3]});
 				}
 
 				bgStyled->ClearGradient();
@@ -1549,7 +1559,7 @@ static void apply_outline(pragma::gui::types::WIBase &el, const pragma::gui::Sty
 		{
 			auto color = outlineColorProp->GetColor();
 			if (color)
-				ol->SetColor(*color);
+				pragma::gui::WGUI::GetInstance().GetAnimator().SetStyleValue(el, *ol, pragma::gui::AnimProperty::OutlineColor, color->ToVector4());
 		}
 		ol->SetVisible(true);
 	}
@@ -1567,8 +1577,94 @@ void pragma::gui::ConfigSkin::ResolveConstant(std::string &value)
 		value = it->second.get<std::string>();
 }
 
+static std::optional<pragma::math::EaseType> to_easing(std::string_view s)
+{
+	using namespace pragma::string::string_switch;
+	switch(hash(s)) {
+	case "back"_:
+		return pragma::math::EaseType::Back;
+	case "bounce"_:
+		return pragma::math::EaseType::Bounce;
+	case "circular"_:
+		return pragma::math::EaseType::Circular;
+	case "cubic"_:
+		return pragma::math::EaseType::Cubic;
+	case "elastic"_:
+		return pragma::math::EaseType::Elastic;
+	case "exponential"_:
+		return pragma::math::EaseType::Exponential;
+	case "linear"_:
+		return pragma::math::EaseType::Linear;
+	case "quadratic"_:
+		return pragma::math::EaseType::Quadratic;
+	case "quartic"_:
+		return pragma::math::EaseType::Quartic;
+	case "quintic"_:
+		return pragma::math::EaseType::Quintic;
+	case "sine"_:
+		return pragma::math::EaseType::Sine;
+	}
+	static_assert(pragma::math::to_integral(pragma::math::EaseType::Count) == 11, "Update the list above when new easing types are added!");
+	return {};
+}
+
+static std::optional<pragma::math::EaseMode> to_easing_mode(std::string_view s)
+{
+	using namespace pragma::string::string_switch;
+	switch(hash(s)) {
+	case "in"_:
+		return pragma::math::EaseMode::In;
+	case "out"_:
+		return pragma::math::EaseMode::Out;
+	case "inOut"_:
+		return pragma::math::EaseMode::InOut;
+	}
+	return {};
+}
+
+static pragma::gui::TransitionSet parse_transitions(const pragma::gui::StyleProperty &prop)
+{
+	pragma::gui::TransitionSet set {};
+	if(prop.GetValue<udm::String>() == std::optional<std::string> {"none"}) // transition: "none" to clear
+		return set;
+	auto easing = pragma::math::EaseType::Cubic;
+	if(auto str = prop.GetValue<udm::String>("easing"); str) {
+		if(auto e = to_easing(*str); e)
+			easing = *e;
+		else
+			prop.LogInvalid();
+	}
+	auto easingMode = pragma::math::EaseMode::Out;
+	if(auto str = prop.GetValue<udm::String>("easingMode"); str) {
+		if(auto e = to_easing_mode(*str); e)
+			easingMode = *e;
+		else
+			prop.LogInvalid();
+	}
+	auto delay = prop.GetValue<udm::Float>("delay").value_or(0.f) / 1000.f;
+	auto assign = [&](pragma::gui::AnimProperty p, float ms) { set[static_cast<size_t>(p)] = pragma::gui::Transition {ms / 1000.f, delay, easingMode, easing}; };
+
+	static constexpr std::array<std::pair<std::string_view, pragma::gui::AnimProperty>, 8> keys {{
+		{"color", pragma::gui::AnimProperty::Color}, {"alpha", pragma::gui::AnimProperty::Alpha}, {"backgroundColor", pragma::gui::AnimProperty::BackgroundColor},
+		{"borderColor", pragma::gui::AnimProperty::BorderColor}, {"cornerRadii", pragma::gui::AnimProperty::CornerRadii}, {"outlineColor", pragma::gui::AnimProperty::OutlineColor},
+		{"position", pragma::gui::AnimProperty::Position}, {"translate", pragma::gui::AnimProperty::Translate}
+	}};
+	if(auto all = prop.GetValue<udm::Float>("all"); all) // all visual properties (except position)
+		for(auto &[name, p] : keys)
+			if(p != pragma::gui::AnimProperty::Position)
+				assign(p, *all);
+	for(auto &[name, p] : keys)
+		if(auto ms = prop.GetValue<udm::Float>(name); ms)
+			assign(p, *ms);
+	return set;
+}
+
 void pragma::gui::ConfigSkin::ApplyStyle(types::WIBase &el, Style &style) const
 {
+	auto &anim = WGUI::GetInstance().GetAnimator();
+	if(auto tr = style.FindProperty("transition"); tr)
+		anim.SetTransitions(el, parse_transitions(*tr));
+
 	if (auto styleProp = style.FindProperty("style"); styleProp)
 	{
 		if (auto styleStr = styleProp->GetValue<udm::String>(); styleStr)
@@ -1597,14 +1693,14 @@ void pragma::gui::ConfigSkin::ApplyStyle(types::WIBase &el, Style &style) const
 	{
 		auto color = colorProp->GetColor();
 		if (color)
-			el.SetColor(*color);
+			WGUI::GetInstance().GetAnimator().SetStyleValue(el, el, AnimProperty::Color, color->ToVector3());
 	}
 
 	if (auto alphaProp = style.FindProperty("alpha"); alphaProp)
 	{
 		auto alpha = alphaProp->GetValue<udm::UInt8>();
 		if (alpha)
-			el.SetAlpha(*alpha /static_cast<float>(std::numeric_limits<uint8_t>::max()));
+			WGUI::GetInstance().GetAnimator().SetStyleValue(el, el, AnimProperty::Alpha, *alpha /static_cast<float>(std::numeric_limits<uint8_t>::max()));
 	}
 
 	if (auto visible = style.GetPropertyValue<udm::Boolean>("visible"); visible)
@@ -1635,20 +1731,22 @@ void pragma::gui::ConfigSkin::ApplyStyle(types::WIBase &el, Style &style) const
 	auto marginHandled = false;
 	if (auto *parent = dynamic_cast<types::FlexBox*>(el.GetParent()); parent)
 	{
-		std::array<int32_t, 4> margin {0, 0, 0, 0};
 		auto marginProp = style.FindProperty("margin");
-		if (marginProp)
-			margin = marginProp->UnpackSpacing();
-
-		if (auto marginLeft = style.GetPropertyValue<udm::Int32>("marginLeft"); marginLeft)
-			margin[0] = *marginLeft;
-		if (auto marginRight = style.GetPropertyValue<udm::Int32>("marginRight"); marginRight)
-			margin[1] = *marginRight;
-		if (auto marginTop = style.GetPropertyValue<udm::Int32>("marginTop"); marginTop)
-			margin[2] = *marginTop;
-		if (auto marginBottom = style.GetPropertyValue<udm::Int32>("marginBottom"); marginBottom)
-			margin[3] = *marginBottom;
-		parent->SetChildMargin(el, margin[0], margin[1], margin[2], margin[3]);
+		auto marginLeft = style.GetPropertyValue<udm::Int32>("marginLeft");
+		auto marginRight = style.GetPropertyValue<udm::Int32>("marginRight");
+		auto marginTop = style.GetPropertyValue<udm::Int32>("marginTop");
+		auto marginBottom = style.GetPropertyValue<udm::Int32>("marginBottom");
+		if (marginProp || marginLeft || marginRight || marginTop || marginBottom)
+		{
+			std::array<int32_t, 4> margin {0, 0, 0, 0};
+			if (marginProp)
+				margin = marginProp->UnpackSpacing();
+			if (marginLeft)   margin[0] = *marginLeft;
+			if (marginRight)  margin[1] = *marginRight;
+			if (marginTop)    margin[2] = *marginTop;
+			if (marginBottom) margin[3] = *marginBottom;
+			parent->SetChildMargin(el, margin[0], margin[1], margin[2], margin[3]);
+		}
 		marginHandled = true;
 	}
 
@@ -1760,3 +1858,4 @@ void pragma::gui::JsonSkinBase::ClearCache(types::WIBase &el)
 		return;
 	m_cacheData.erase(it);
 }
+

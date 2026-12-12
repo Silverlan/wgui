@@ -283,6 +283,15 @@ export namespace pragma::gui {
 			int32_t ClampHeight(int32_t h) const;
 			std::pair<int32_t, int32_t> ClampSize(int32_t w, int32_t h) const;
 
+			// Animation
+			const Vector2 &GetRenderOffset() const;
+			Vector2i GetRenderOffsetPx() const;
+			void SetTranslate(Vector2 translate);
+			Vector2 GetTranslate() const;
+			void SetFlipOffset(Vector2 flipOffset);
+			Vector2 GetFlipOffset() const;
+			bool HasSettledLayout() const;
+
 			virtual void Draw(int w, int h, std::shared_ptr<prosper::ICommandBuffer> &cmdBuf);
 			void Draw(const DrawInfo &drawInfo, DrawState &drawState, const Vector2i &offsetParent, const Vector2i &scissorOffset, const Vector2i &scissorSize, const Vector2 &scale, uint32_t testStencilLevel = 0u);
 			void Draw(const DrawInfo &drawInfo, DrawState &drawState);
@@ -520,6 +529,12 @@ export namespace pragma::gui {
 			int m_lastMouseY = 0;
 			std::vector<WIHandle> m_children;
 			mutable WIHandle m_parent = {};
+
+			// Animation
+			Vector2 m_translate {}; // static style offset ("translate")
+			Vector2 m_flipOffset {};  // used by layout transitions
+			size_t m_firstLayoutFrame = std::numeric_limits<size_t>::max();
+
 			virtual void Render(const DrawInfo &drawInfo, DrawState &drawState, const Mat4 &matDraw, const Vector2 &scale = {1.f, 1.f}, uint32_t testStencilLevel = 0u, StencilPipeline stencilPipeline = StencilPipeline::Test);
 			void UpdateChildOrder(WIBase *child = nullptr);
 			void InitializeHandle();

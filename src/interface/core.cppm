@@ -134,6 +134,7 @@ export namespace pragma::gui {
 	}
 
 	class ConfigSkin;
+	class Animator;
 	using Element = types::WIBase;
 	constexpr size_t NUMBER_OF_CORE_UI_ELEMENT_TYPES = 25;
 	class DLLWGUI WGUI : public prosper::ContextObject {
@@ -240,6 +241,9 @@ export namespace pragma::gui {
 		void SetUiKeyboardCallback(const std::function<void(Element &, platform::Key, int, platform::KeyState, platform::Modifier)> &onKeyEvent);
 		void SetUiCharCallback(const std::function<void(Element &, unsigned int)> &onCharEvent);
 		void SetUiScrollCallback(const std::function<void(Element &, Vector2)> &onScrollCallback);
+
+		Animator &GetAnimator() { return *m_animator; }
+		const Animator &GetAnimator() const { return *m_animator; }
 
 		void GetMousePos(int &x, int &y, const prosper::Window *optWindow = nullptr);
 		prosper::Window *FindFocusedWindow();
@@ -349,6 +353,7 @@ export namespace pragma::gui {
 		std::function<void(Element &, unsigned int)> m_charCallback;
 		std::function<void(Element &, Vector2)> m_scrollCallback;
 
+		std::unique_ptr<Animator> m_animator;
 		ChronoTime m_time = {};
 		double m_tLastThink = 0;
 		double m_tDelta = 0.f;

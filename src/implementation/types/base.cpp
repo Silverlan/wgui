@@ -55,6 +55,7 @@ pragma::gui::types::WIBase::WIBase()
 pragma::gui::types::WIBase::~WIBase()
 {
 	WGUI::GetInstance().GetTooltipManager().Clear(*this);
+	WGUI::GetInstance().GetAnimator().Cancel(*this);
 	for(unsigned int i = 0; i < m_children.size(); i++) {
 		if(m_children[i].IsValid())
 			m_children[i]->Remove();
@@ -152,6 +153,9 @@ void pragma::gui::types::WIBase::UpdateVisibility()
 
 	UpdateThink();
 	UpdateVisibilityUpdateState();
+
+	if(!IsVisible())
+		m_firstLayoutFrame = std::numeric_limits<size_t>::max();
 }
 void pragma::gui::types::WIBase::SetShouldScissor(bool b) { math::set_flag(m_stateFlags, StateFlags::ShouldScissorBit, b); }
 bool pragma::gui::types::WIBase::GetShouldScissor() const { return math::is_flag_set(m_stateFlags, StateFlags::ShouldScissorBit); }
@@ -1033,6 +1037,11 @@ void pragma::gui::types::WIBase::SetPos(int x, int y, ChangeSource changeSource)
 		return;
 	auto oldPos = m_pos;
 	m_pos = {x, y};
+	if(changeSource == ChangeSource::Layout) {
+		if(m_firstLayoutFrame == std::numeric_limits<size_t>::max())
+			m_firstLayoutFrame = WGUI::GetInstance().GetLastThinkIndex();
+		WGUI::GetInstance().GetAnimator().OnLayoutPosChanged(*this, oldPos, m_pos);
+	}
 	for(auto &pair : m_attachments)
 		pair.second->UpdateAbsolutePosition();
 	if(changeSource != ChangeSource::Layout)
@@ -1045,6 +1054,23 @@ void pragma::gui::types::WIBase::SetPos(int x, int y, ChangeSource changeSource)
 		m_parent->OnChildPosChanged(*this, oldPos, changeSource);
 }
 void pragma::gui::types::WIBase::OnPosChanged(const Vector2i &oldPos, ChangeSource changedSource) {}
+
+const Vector2 &pragma::gui::types::WIBase::GetRenderOffset() const { return m_translate + m_flipOffset; }
+Vector2i pragma::gui::types::WIBase::GetRenderOffsetPx() const
+{
+	auto o = GetRenderOffset();
+	return {static_cast<int32_t>(std::round(o.x)), static_cast<int32_t>(std::round(o.y))};
+}
+void pragma::gui::types::WIBase::SetTranslate(Vector2 translate) { m_translate = translate; }
+Vector2 pragma::gui::types::WIBase::GetTranslate() const { return m_translate; }
+void pragma::gui::types::WIBase::SetFlipOffset(Vector2 flipOffset) { m_flipOffset = flipOffset; }
+Vector2 pragma::gui::types::WIBase::GetFlipOffset() const { return m_flipOffset; }
+bool pragma::gui::types::WIBase::HasSettledLayout() const
+{
+	// wait for layout
+	return m_firstLayoutFrame != std::numeric_limits<size_t>::max() && WGUI::GetInstance().GetLastThinkIndex() >= m_firstLayoutFrame + 3;
+}
+
 void pragma::gui::types::WIBase::OnChildSizeChanged(WIBase &child, const Vector2i &oldSize, ChangeSource changedSource) {}
 void pragma::gui::types::WIBase::OnChildPosChanged(WIBase &child, const Vector2i &oldPos, ChangeSource changedSource) {}
 void pragma::gui::types::WIBase::OnChildDeleted(WIBase &child) {}
@@ -1410,7 +1436,7 @@ void pragma::gui::types::WIBase::Draw(const DrawInfo &drawInfo, DrawState &drawS
 {
 	const auto w = drawInfo.size.x;
 	const auto h = drawInfo.size.y;
-	const auto &origin = drawInfo.offset;
+	const auto &origin = drawInfo.offset + GetRenderOffsetPx();
 
 	auto rootPose = drawInfo.transform;
 	auto useScissor = math::is_flag_set(drawInfo.flags, DrawInfo::Flags::UseScissor);
@@ -1471,7 +1497,7 @@ void pragma::gui::types::WIBase::Draw(const DrawInfo &drawInfo, DrawState &drawS
 			Vector2i szScissor(scissorSize.x, scissorSize.y);
 			Vector2i posScissorEnd(posScissor[0] + szScissor[0], posScissor[1] + szScissor[1]);
 
-			Vector2i offsetParentNew = offsetParent + child->GetPos();
+			Vector2i offsetParentNew = offsetParent + child->GetPos() + child->GetRenderOffsetPx();
 			Vector2i posChild = offsetParentNew;
 			const Vector2i &szChild = child->GetSize();
 			Vector2i posChildEnd = posChild + szChild;

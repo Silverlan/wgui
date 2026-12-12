@@ -3,6 +3,7 @@
 
 export module pragma.gui;
 export import :anchor;
+export import :animator;
 export import :attachment;
 export import :config_skin;
 export import :core;

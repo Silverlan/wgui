@@ -75,6 +75,7 @@ pragma::gui::WGUI &pragma::gui::WGUI::GetInstance() { return *s_wgui; }
 pragma::gui::WGUI::WGUI(prosper::IPrContext &context, const std::weak_ptr<material::MaterialManager> &wpMatManager) : ContextObject(context), m_matManager(wpMatManager)
 {
 	m_typeFactory = std::make_unique<TypeFactory>();
+	m_animator = std::make_unique<Animator>();
 	SetMaterialLoadHandler([this](const std::string &path) -> material::Material * { return m_matManager.lock()->LoadAsset(path).get(); });
 
 	RegisterTypes();
@@ -396,6 +397,8 @@ void pragma::gui::WGUI::Think(const std::shared_ptr<prosper::IPrimaryCommandBuff
 	auto t = m_time();
 	m_tDelta = static_cast<double>(t - m_tLastThink);
 	m_tLastThink = static_cast<double>(t);
+
+	m_animator->Update(m_tDelta);
 
 	if(m_thinkingElementsDirty) {
 		std::stable_sort(m_thinkingElements.begin(), m_thinkingElements.end(), [](const WIHandle &a, const WIHandle &b) {
