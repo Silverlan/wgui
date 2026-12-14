@@ -1229,11 +1229,14 @@ static void apply_dimensions(pragma::gui::types::WIBase &el, const pragma::gui::
 		h = parse_dimension(*hprop);
 
 	auto origSize = el.GetSize();
-	auto applyDimension = [&el](pragma::gui::Axis axis, const DimensionInfo &pos, const DimensionInfo &size, pragma::gui::Anchor::Edge edge0, pragma::gui::Anchor::Edge edge1) {
+	auto needsAnchorUpdate = false;
+	auto applyDimension = [&el, &needsAnchorUpdate](pragma::gui::Axis axis, const DimensionInfo &pos, const DimensionInfo &size, pragma::gui::Anchor::Edge edge0, pragma::gui::Anchor::Edge edge1) {
 		if(pos.type == DimensionInfo::Type::Percentage) {
 			el.ApplyDimensionPos(axis, 0);
 			el.SetAnchor(edge0, pos.value);
 			el.SetAnchorEdgeEnabled(edge0, true);
+			el.SetAnchorOffset(edge0, 0.f);
+			needsAnchorUpdate = true;
 		}
 		else if(pos.type == DimensionInfo::Type::Value)
 			el.ApplyDimensionPos(axis, pos.value);
@@ -1243,6 +1246,7 @@ static void apply_dimensions(pragma::gui::types::WIBase &el, const pragma::gui::
 			float baseStart = 0.f;
 			if(pos.type == DimensionInfo::Type::Percentage)
 				baseStart = pos.value;
+			const float offset = (pos.type == DimensionInfo::Type::Value) ? pos.value : 0.f;
 
 			auto *parent = el.GetParent();
 			if(parent)
@@ -1255,12 +1259,19 @@ static void apply_dimensions(pragma::gui::types::WIBase &el, const pragma::gui::
 			// Set Right anchor dynamically
 			el.SetAnchor(edge1, baseStart + size.value);
 			el.SetAnchorEdgeEnabled(edge1, true);
+
+			el.SetAnchorOffset(edge0, offset);
+			el.SetAnchorOffset(edge1, offset);
+			needsAnchorUpdate = true;
 		}
 		else if(size.type == DimensionInfo::Type::Value)
 			el.ApplyDimensionSize(axis, size.value);
 	};
 	applyDimension(pragma::gui::Axis::X, x, w, pragma::gui::Anchor::Edge::Left, pragma::gui::Anchor::Edge::Right);
 	applyDimension(pragma::gui::Axis::Y, y, h, pragma::gui::Anchor::Edge::Top, pragma::gui::Anchor::Edge::Bottom);
+
+	if(needsAnchorUpdate)
+		el.UpdateAnchorTransform();
 
 	auto wIsAuto = (w.type == DimensionInfo::Type::Auto);
 	auto hIsAuto = (h.type == DimensionInfo::Type::Auto);
