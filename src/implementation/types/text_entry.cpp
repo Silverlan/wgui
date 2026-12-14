@@ -72,6 +72,7 @@ void pragma::gui::types::WITextEntry::SetColor(float r, float g, float b, float 
 	WIBase::SetColor(r, g, b, a);
 	m_hBase->SetColor(r, g, b, a);
 }
+void pragma::gui::types::WITextEntry::CreateBaseElement() { m_hBase = m_hContents->CreateChild<WITextEntryBase>(); }
 void pragma::gui::types::WITextEntry::Initialize()
 {
 	WIBase::Initialize();
@@ -88,7 +89,7 @@ void pragma::gui::types::WITextEntry::Initialize()
 	contents->AddStyleClass("text-entry__content-area");
 	m_hContents = contents->GetHandle();
 
-	m_hBase = contents->CreateChild<WITextEntryBase>();
+	CreateBaseElement();
 	auto *pBase = static_cast<WITextEntryBase *>(m_hBase.get());
 	pBase->AddStyleClass("text-entry__field");
 	pBase->AddStyleClass("text-entry__field--single-line");
@@ -311,13 +312,20 @@ void pragma::gui::types::WITextEntry::RemoveSelection()
 
 ///////////////////////////////////
 
+pragma::gui::types::WINumericEntry::WINumericEntry() : WITextEntry() { RegisterCallback<void, double, bool>("OnValueChanged"); }
+void pragma::gui::types::WINumericEntry::CreateBaseElement() { m_hBase = m_hContents->CreateChild<WINumericEntryBase>(); }
+pragma::gui::types::WINumericEntryBase *pragma::gui::types::WINumericEntry::GetNumericBase() { return static_cast<WINumericEntryBase *>(m_hBase.get()); }
+const pragma::gui::types::WINumericEntryBase *pragma::gui::types::WINumericEntry::GetNumericBase() const { return const_cast<WINumericEntry *>(this)->GetNumericBase(); }
 void pragma::gui::types::WINumericEntry::Initialize()
 {
 	WITextEntry::Initialize();
 
-	static_cast<WITextEntryBase *>(m_hBase.get())->SetNumeric(true);
-	m_numeric.min = nullptr;
-	m_numeric.max = nullptr;
+	GetNumericBase()->AddCallback("OnValueChanged", FunctionCallback<void, double, bool>::Create([hThis = GetHandle()](double v, bool byUser) mutable {
+		if(!hThis.IsValid())
+			return;
+		static_cast<WINumericEntry *>(hThis.get())->CallCallbacks<void, double, bool>("OnValueChanged", v, byUser);
+	}));
+
 	if(!m_numeric.hUpArrow.IsValid()) {
 		m_numeric.hUpArrow = CreateChild<WIArrow>();
 		m_numeric.hUpArrow->SetSize(6, 6);
@@ -327,11 +335,8 @@ void pragma::gui::types::WINumericEntry::Initialize()
 			*reply = util::EventReply::Handled;
 			if(!hThis.IsValid())
 				return CallbackReturnType::HasReturnValue;
-			auto text = GetText();
-			auto i = string::to_int(text.cpp_str());
-			if(m_numeric.max != nullptr)
-				i = math::min(++i, *m_numeric.max);
-			SetText(string::int_to_string(i));
+			if(auto *b = GetNumericBase())
+				b->Step(+1);
 			return CallbackReturnType::HasReturnValue;
 		}));
 		static_cast<WIArrow *>(m_numeric.hUpArrow.get())->SetDirection(WIArrow::Direction::Up);
@@ -344,11 +349,8 @@ void pragma::gui::types::WINumericEntry::Initialize()
 			*reply = util::EventReply::Handled;
 			if(!hThis.IsValid())
 				return CallbackReturnType::HasReturnValue;
-			auto text = GetText();
-			auto i = string::to_int(text.cpp_str());
-			if(m_numeric.min != nullptr)
-				i = math::max(--i, *m_numeric.min);
-			SetText(string::int_to_string(i));
+			if(auto *b = GetNumericBase())
+				b->Step(-1);
 			return CallbackReturnType::HasReturnValue;
 		}));
 	}
@@ -365,19 +367,49 @@ void pragma::gui::types::WINumericEntry::SetStepArrowsEnabled(bool enabled)
 
 bool pragma::gui::types::WINumericEntry::IsNumeric() const { return true; }
 
-const int32_t *pragma::gui::types::WINumericEntry::GetMinValue() const { return m_numeric.min.get(); }
-const int32_t *pragma::gui::types::WINumericEntry::GetMaxValue() const { return m_numeric.max.get(); }
+std::optional<double> pragma::gui::types::WINumericEntry::GetMinValue() const { return GetConstraints().min; }
+std::optional<double> pragma::gui::types::WINumericEntry::GetMaxValue() const { return GetConstraints().max; }
 
-void pragma::gui::types::WINumericEntry::SetRange(int32_t min, int32_t max)
+void pragma::gui::types::WINumericEntry::SetRange(std::optional<double> min, std::optional<double> max)
 {
-	SetMinValue(min);
-	SetMaxValue(max);
+	if(auto *b = GetNumericBase())
+		b->SetRange(min, max);
+}
+void pragma::gui::types::WINumericEntry::SetMinValue(std::optional<double> min)
+{
+	if(auto *b = GetNumericBase())
+		b->SetRange(min, b->GetConstraints().max);
+}
+void pragma::gui::types::WINumericEntry::SetMaxValue(std::optional<double> max)
+{
+	if(auto *b = GetNumericBase())
+		b->SetRange(b->GetConstraints().min, max);
 }
 
-void pragma::gui::types::WINumericEntry::SetMinValue(int32_t min) { m_numeric.min = std::make_unique<int32_t>(min); }
-void pragma::gui::types::WINumericEntry::SetMinValue() { m_numeric.min = nullptr; }
-void pragma::gui::types::WINumericEntry::SetMaxValue(int32_t max) { m_numeric.max = std::make_unique<int32_t>(max); }
-void pragma::gui::types::WINumericEntry::SetMaxValue() { m_numeric.max = nullptr; }
+double pragma::gui::types::WINumericEntry::GetValue() const { return m_hBase.IsValid() ? static_cast<const WINumericEntryBase *>(m_hBase.get())->GetValue() : 0.0; }
+void pragma::gui::types::WINumericEntry::SetValue(double v)
+{
+	if(auto *b = GetNumericBase())
+		b->SetValue(v);
+}
+
+const pragma::gui::NumericConstraints &pragma::gui::types::WINumericEntry::GetConstraints() const
+{
+	if(auto *b = GetNumericBase())
+		return b->GetConstraints();
+	throw std::runtime_error {"Invalid base element"};
+	std::unreachable();
+}
+void pragma::gui::types::WINumericEntry::SetConstraints(const NumericConstraints &c)
+{
+	if(auto *b = GetNumericBase())
+		b->SetConstraints(c);
+}
+void pragma::gui::types::WINumericEntry::SetIntegerOnly(bool b)
+{
+	if(auto *b = GetNumericBase())
+		b->SetIntegerOnly(b);
+}
 
 void pragma::gui::types::WINumericEntry::UpdateArrowPositions()
 {

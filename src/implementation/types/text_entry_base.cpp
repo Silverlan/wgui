@@ -1,10 +1,6 @@
 // SPDX-FileCopyrightText: (c) 2019 Silverlan <opensource@pragma-engine.com>
 // SPDX-License-Identifier: MIT
 
-module;
-
-#include <exprtk.hpp>
-
 module pragma.gui;
 
 import :types.text_entry_base;
@@ -16,6 +12,44 @@ pragma::gui::types::WITextEntryBase::WITextEntryBase() : WIBase(), m_posCaret(0)
 	RegisterCallback<void>("OnTextEntered");
 	RegisterCallback<void>("OnContentsChanged");
 	RegisterCallback<void, std::reference_wrapper<const string::Utf8String>, bool>("OnTextChanged");
+}
+
+void pragma::gui::types::WITextEntryBase::Commit()
+{
+	if(!m_pendingCommit)
+		return;
+	m_pendingCommit = false;
+	OnCommit();
+}
+
+std::string pragma::gui::types::WITextEntryBase::BuildInsertCandidate(std::string_view insert, int pos, bool replaceSelection) const
+{
+	std::string cur = GetText().cpp_str();
+	auto st = pos;
+	auto en = pos;
+	if(replaceSelection && m_selectStart != -1 && m_selectEnd != -1 && m_selectStart != m_selectEnd)
+		GetSelectionBounds(&st, &en);
+	auto len = static_cast<int>(cur.size());
+	st = math::clamp(st, 0, len);
+	en = math::clamp(en, st, len);
+	cur.replace(st, en - st, insert);
+	return cur;
+}
+
+void pragma::gui::types::WITextEntryBase::InsertTextUnchecked(const string::Utf8StringArg &instext, int pos)
+{
+	auto *pText = GetTextElement();
+	if(pText == nullptr)
+		return;
+	auto &formattedText = pText->GetFormattedTextObject();
+	auto relOffset = formattedText.GetRelativeCharOffset(pos);
+	if(relOffset.has_value())
+		pText->InsertText(*instext, relOffset->first, relOffset->second);
+	else
+		pText->AppendText(*instext);
+
+	OnTextChanged(true);
+	SetCaretPos(GetCaretPos() + static_cast<int>(instext->length()));
 }
 
 void pragma::gui::types::WITextEntryBase::OnTextContentsChanged()
@@ -53,6 +87,8 @@ void pragma::gui::types::WITextEntryBase::OnTextChanged(const string::Utf8String
 	auto *pText = GetTextElement();
 	if(pText == nullptr)
 		return;
+	if(changedByUser)
+		m_pendingCommit = true;
 	if(pText->GetAutoBreakMode() == WIText::AutoBreak::NONE)
 		pText->SizeToContents();
 	CallCallbacks<void, std::reference_wrapper<const string::Utf8String>, bool>("OnTextChanged", text, changedByUser);
@@ -143,26 +179,7 @@ pragma::gui::types::WITextEntryBase::~WITextEntryBase() { KillFocus(); }
 
 void pragma::gui::types::WITextEntryBase::OnEnter()
 {
-	if(IsNumeric()) {
-		using T = float;
-		typedef exprtk::symbol_table<T> symbol_table_t;
-		typedef exprtk::expression<T> expression_t;
-		typedef exprtk::parser<T> parser_t;
-
-		const std::string expression_string = GetText();
-
-		symbol_table_t symbol_table;
-		symbol_table.add_function("deg", +[](float v) -> float { return math::rad_to_deg(v); });
-		symbol_table.add_function("rad", +[](float v) -> float { return math::deg_to_rad(v); });
-
-		expression_t expression;
-		expression.register_symbol_table(symbol_table);
-
-		parser_t parser;
-		if(parser.compile(expression_string, expression))
-			SetText(util::to_string(expression.value()));
-	}
-
+	Commit();
 	CallCallbacks<void>("OnTextEntered");
 }
 
@@ -178,7 +195,7 @@ void pragma::gui::types::WITextEntryBase::OnSizeChanged(const Vector2i &oldSize,
 			pText->ApplyWidth(w);
 		if(m_hCaret.IsValid()) {
 			auto *font = pText->GetFont();
-			if(font != NULL)
+			if(font != nullptr)
 				m_hCaret.get()->SetSize(2, font->GetSize());
 		}
 		UpdateTextPosition();
@@ -208,6 +225,7 @@ void pragma::gui::types::WITextEntryBase::OnFocusGained()
 
 void pragma::gui::types::WITextEntryBase::OnFocusKilled()
 {
+	Commit();
 	WIBase::OnFocusKilled();
 	if(m_hCaret.IsValid()) {
 		auto *pRect = m_hCaret.get();
@@ -840,39 +858,19 @@ pragma::util::EventReply pragma::gui::types::WITextEntryBase::OnDoubleClick()
 	return util::EventReply::Handled;
 }
 
-void pragma::gui::types::WITextEntryBase::InsertText(const string::Utf8StringArg &instext, int pos)
+void pragma::gui::types::WITextEntryBase::InsertText(const string::Utf8StringArg &text, int pos)
 {
-	auto *pText = GetTextElement();
-	if(pText == nullptr)
+	if(!IsInsertAllowed(static_cast<std::string>(text->to_str()), pos, false))
 		return;
-	auto &formattedText = pText->GetFormattedTextObject();
-	auto relOffset = formattedText.GetRelativeCharOffset(pos);
-	if(relOffset.has_value())
-		pText->InsertText(*instext, relOffset->first, relOffset->second);
-	else
-		pText->AppendText(*instext);
-
-	OnTextChanged(true);
-	SetCaretPos(GetCaretPos() + static_cast<int>(instext->length()));
+	InsertTextUnchecked(text, pos);
 }
 
 void pragma::gui::types::WITextEntryBase::InsertText(const string::Utf8StringArg &text)
 {
+	if(!IsInsertAllowed(static_cast<std::string>(text->to_str()), GetCaretPos(), true))
+		return;
 	RemoveSelectedText();
-	InsertText(text, GetCaretPos());
-}
-
-bool pragma::gui::types::WITextEntryBase::IsNumeric() const { return math::is_flag_set(m_stateFlags, StateFlags::Numeric); }
-void pragma::gui::types::WITextEntryBase::SetNumeric(bool bNumeric)
-{
-	math::set_flag(m_stateFlags, StateFlags::Numeric, bNumeric);
-	auto text = GetText();
-	std::string ntext = "";
-	for(auto c : text) {
-		if(c >= 48 && c <= 57)
-			ntext += c;
-	}
-	SetText(ntext);
+	InsertTextUnchecked(text, GetCaretPos());
 }
 
 bool pragma::gui::types::WITextEntryBase::IsEditable() const { return math::is_flag_set(m_stateFlags, StateFlags::Editable); }
@@ -882,4 +880,115 @@ void pragma::gui::types::WITextEntryBase::SetEditable(bool bEditable)
 	SetSelectable(bEditable);
 	if(HasFocus())
 		KillFocus();
+}
+
+// Numeric text entry
+pragma::gui::types::WINumericEntryBase::WINumericEntryBase() : WITextEntryBase() { RegisterCallback<void, double, bool>("OnValueChanged"); }
+
+void pragma::gui::types::WINumericEntryBase::Initialize()
+{
+	WITextEntryBase::Initialize();
+	RefreshText();
+}
+
+void pragma::gui::types::WINumericEntryBase::RefreshText()
+{
+	m_pendingCommit = false;
+	WITextEntryBase::SetText(m_constraints.Format(m_value));
+}
+
+void pragma::gui::types::WINumericEntryBase::SetValue(double v, bool changedByUser)
+{
+	v = m_constraints.Normalize(v);
+	auto changed = v != m_value;
+	m_value = v;
+	RefreshText();
+	if(changed)
+		CallCallbacks<void, double, bool>("OnValueChanged", v, changedByUser);
+}
+
+void pragma::gui::types::WINumericEntryBase::SetText(const string::Utf8StringArg &text)
+{
+	auto v = m_constraints.Parse(static_cast<std::string>(text->to_str()));
+	SetValue(v.value_or(m_value));
+}
+
+void pragma::gui::types::WINumericEntryBase::SetConstraints(const NumericConstraints &c)
+{
+	m_constraints = c;
+	SetValue(m_value);
+}
+void pragma::gui::types::WINumericEntryBase::SetRange(std::optional<double> min, std::optional<double> max)
+{
+	auto c = m_constraints;
+	c.min = min;
+	c.max = max;
+	SetConstraints(c);
+}
+void pragma::gui::types::WINumericEntryBase::SetIntegerOnly(bool b)
+{
+	auto c = m_constraints;
+	c.integerOnly = b;
+	SetConstraints(c);
+}
+
+bool pragma::gui::types::WINumericEntryBase::IsInsertAllowed(std::string_view insert, int pos, bool replaceSelection) const
+{
+	if(insert.empty())
+		return false;
+	if(m_constraints.allowExpressions) {
+		constexpr std::string_view allowed = " _.+-*/^%(),";
+		return std::all_of(insert.begin(), insert.end(), [&](char c) {
+			auto u = static_cast<unsigned char>(c);
+			constexpr unsigned char ASCII_RANGE_END = 0x80; // 128
+			return u < ASCII_RANGE_END && (std::isalnum(u) || allowed.find(c) != std::string_view::npos);
+		});
+	}
+	return m_constraints.IsPartialNumber(BuildInsertCandidate(insert, pos, replaceSelection));
+}
+
+void pragma::gui::types::WINumericEntryBase::OnCommit()
+{
+	auto parsed = m_constraints.Parse(GetText().cpp_str());
+	if(parsed && !m_constraints.clampOnCommit && !m_constraints.IsInRange(*parsed))
+		parsed.reset();
+	SetValue(parsed.value_or(m_value), true);
+}
+
+void pragma::gui::types::WINumericEntryBase::Step(int direction, platform::Modifier mods)
+{
+	auto step = m_constraints.step.value_or(1.0);
+	if(math::is_flag_set(mods, platform::Modifier::Shift))
+		step *= 10.0;
+	else if(math::is_flag_set(mods, platform::Modifier::Control))
+		step *= 0.1;
+	if(m_constraints.integerOnly)
+		step = std::max(1.0, std::round(step));
+	auto cur = m_pendingCommit ? m_constraints.Parse(GetText().cpp_str()).value_or(m_value) : m_value;
+	SetValue(cur + direction * step, true);
+}
+
+pragma::util::EventReply pragma::gui::types::WINumericEntryBase::KeyboardCallback(platform::Key key, int scanCode, platform::KeyState state, platform::Modifier mods)
+{
+	if(state == platform::KeyState::Press || state == platform::KeyState::Repeat) {
+		switch(key) {
+		case platform::Key::Up:
+		case platform::Key::Down:
+			if(IsEditable()) {
+				Step(key == platform::Key::Up ? 1 : -1, mods);
+				return util::EventReply::Handled;
+			}
+			break;
+		case platform::Key::Escape:
+			if(state == platform::KeyState::Press) {
+				RefreshText();
+				KillFocus();
+				return util::EventReply::Handled;
+			}
+			break;
+		default:
+			break;
+		}
+	}
+	return WITextEntryBase::KeyboardCallback(key, scanCode, state, mods);
 }
