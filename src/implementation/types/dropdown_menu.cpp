@@ -101,6 +101,7 @@ void pragma::gui::types::WIDropDownMenu::Initialize()
 
 	auto *pList = WGUI::GetInstance().CreateVBox();
 	m_hList = pList->GetHandle();
+	pList->SetFixedWidth(true);
 	pList->AddStyleClass("dropdown-menu__list");
 	pList->SetVisible(false);
 	pList->SetZPos(10'000);
