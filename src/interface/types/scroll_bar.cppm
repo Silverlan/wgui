@@ -17,6 +17,7 @@ export namespace pragma::gui::types {
 		util::EventReply ScrollCallback(Vector2 offset, bool offsetAsPixels = false) override;
 		util::EventReply MouseCallback(platform::MouseButton button, platform::KeyState state, platform::Modifier mods) override;
 		void Think(const std::shared_ptr<prosper::IPrimaryCommandBuffer> &drawCmd) override;
+		bool IsDragging() const { return m_bMoving; }
 		void SetHorizontal(bool b);
 		bool IsHorizontal() const;
 		bool IsVertical() const;
@@ -56,6 +57,11 @@ export namespace pragma::gui::types {
 		void SetHorizontal(bool b);
 		bool IsHorizontal() const;
 		bool IsVertical() const;
+
+		void SetOverlay(bool overlay);
+		void SetRevealed(bool revealed);
+		bool IsDragging();
+
 		util::EventReply ScrollCallback(Vector2 offset, bool offsetAsPixels = false) override;
 		util::EventReply MouseCallback(platform::MouseButton button, platform::KeyState state, platform::Modifier mods) override;
 	  protected:
@@ -64,6 +70,8 @@ export namespace pragma::gui::types {
 		unsigned int m_numElements;
 		unsigned int m_numListed;
 		unsigned int m_scrollAmount;
+		bool m_overlay = false;
+		bool m_revealed = false;
 		WIHandle m_slider;
 		WIHandle m_sliderContainer;
 		WIHandle m_flexBox;

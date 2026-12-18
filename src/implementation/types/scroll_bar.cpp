@@ -254,6 +254,9 @@ void pragma::gui::types::WIScrollBar::Initialize()
 		    slider->SetSliderY(y);
 	    },
 	    this->GetHandle())));
+	slider->AddStyleClass("scrollbar__slider-bar");
+	auto thumb = slider->CreateChild<WIBase>();
+	thumb->AddStyleClass("scrollbar__thumb");
 
 	auto hButtonDown = container->CreateChild<WIButton>();
 	WIButton *buttonDown = static_cast<WIButton *>(hButtonDown.get());
@@ -268,6 +271,38 @@ void pragma::gui::types::WIScrollBar::Initialize()
 		    sb->AddScrollOffset(1);
 	    },
 	    this->GetHandle())));
+
+	SetHorizontal(false);
+	SetOverlay(false);
+	SetRevealed(true);
+}
+
+void pragma::gui::types::WIScrollBar::SetOverlay(bool overlay)
+{
+	m_overlay = overlay;
+	constexpr std::string_view styleOverlay = "scrollbar--overlay";
+	constexpr std::string_view styleInline = "scrollbar--inline";
+	RemoveStyleClass(styleOverlay);
+	RemoveStyleClass(styleInline);
+	AddStyleClass(overlay ? styleOverlay : styleInline);
+	RefreshSkin();
+}
+void pragma::gui::types::WIScrollBar::SetRevealed(bool revealed)
+{
+	if(m_revealed == revealed)
+		return;
+	m_revealed = revealed;
+	constexpr std::string_view styleRevealed = "scrollbar--revealed";
+	if(revealed)
+		AddStyleClass(styleRevealed);
+	else
+		RemoveStyleClass(styleRevealed);
+	RefreshSkin();
+}
+bool pragma::gui::types::WIScrollBar::IsDragging()
+{
+	auto *slider = static_cast<WIScrollBarSlider *>(m_slider.get());
+	return slider && slider->IsDragging();
 }
 
 ///////////////////////////////////////////
@@ -307,6 +342,8 @@ pragma::util::EventReply pragma::gui::types::WIScrollBarSlider::MouseCallback(pl
 				m_moveOrigin = GetPos().x;
 			}
 			m_bMoving = true;
+			AddStyleClass("scrollbar__slider-bar--dragging");
+			RefreshSkin();
 			EnableThinking();
 		}
 		else if(state == platform::KeyState::Release)
@@ -321,6 +358,8 @@ void pragma::gui::types::WIScrollBarSlider::StopDragging()
 	m_moveOffset = 0;
 	m_moveOrigin = 0;
 	m_bMoving = false;
+	RemoveStyleClass("scrollbar__slider-bar--dragging");
+	RefreshSkin();
 	DisableThinking();
 }
 
