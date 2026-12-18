@@ -1296,11 +1296,18 @@ void pragma::gui::types::WIBase::ResetSkin()
 void pragma::gui::types::WIBase::SetRemoveOnParentRemoval(bool b) { math::set_flag(m_stateFlags, StateFlags::DontRemoveOnParentRemoval, !b); }
 void pragma::gui::types::WIBase::OnSkinApplied() {}
 void pragma::gui::types::WIBase::OnSkinChanged() {}
+void pragma::gui::types::WIBase::InvalidateSkin()
+{
+	math::set_flag(m_stateFlags, StateFlags::SkinAppliedBit, false);
+	for(auto &hChild : m_children)
+		if(hChild.IsValid())
+			hChild->InvalidateSkin();
+}
 void pragma::gui::types::WIBase::RefreshSkin()
 {
 	if(m_skin == nullptr)
 		return;
-	math::set_flag(m_stateFlags, StateFlags::SkinAppliedBit, false);
+	InvalidateSkin();
 	ApplySkin();
 }
 void pragma::gui::types::WIBase::ApplySkin(WISkin *skin)

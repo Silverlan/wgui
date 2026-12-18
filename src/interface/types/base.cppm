@@ -480,6 +480,7 @@ export namespace pragma::gui {
 			virtual void OnChildDeleted(WIBase &child);
 			virtual void OnChildVisibilityChanged(WIBase &child, bool visible);
 			virtual void RefreshLocale() {}
+			void InvalidateSkin();
 			void ClampSize();
 			void AddChild(WIBase *child, std::optional<uint32_t> childIndex, bool enableCheck);
 			void InitializeAnchor(Anchor::EdgeFlags edges);

@@ -11,7 +11,6 @@ import :config_skin;
 
 struct pragma::gui::Style::PropertyMap {
 	string::OrderedStringMap<glz::generic_u64> properties;
-	bool hasStateDescendants = false;
 };
 
 pragma::gui::Style::Style() : propertyMap {std::make_unique<PropertyMap>()} {}
@@ -326,26 +325,7 @@ void pragma::gui::ConfigSkin::Release(types::WIBase &el)
 	m_baseJsonSkin->ClearCache(el);
 	WGUI::GetInstance().GetAnimator().Cancel(el);
 }
-void pragma::gui::ConfigSkin::Initialize(types::WIBase &el, Style &style)
-{
-	ApplyStyle(el, style);
-	if(!style.propertyMap->hasStateDescendants)
-		return;
-
-	// This style has a descendant definition for a state (e.g. on hover -> style a descendant).
-	// These need to be handled separately.
-	std::function<void(types::WIBase &)> restyle = [this, &restyle](types::WIBase &parent) {
-		for(auto &hChild : *parent.GetChildren()) {
-			if(!hChild.IsValid())
-				continue;
-			auto &child = *hChild;
-			if(auto childStyle = ComputeStyle(child); childStyle)
-				ApplyStyle(child, *childStyle);
-			restyle(child);
-		}
-	};
-	restyle(el);
-}
+void pragma::gui::ConfigSkin::Initialize(types::WIBase &el, Style &style) { ApplyStyle(el, style); }
 std::optional<pragma::gui::Style> pragma::gui::ConfigSkin::ComputeStyle(types::WIBase &el) const { return m_baseJsonSkin->ComputeStyle(el); }
 udm::Element *pragma::gui::ConfigSkin::GetCacheData(types::WIBase &el, bool init) const { return m_baseJsonSkin->GetCacheData(el, init); }
 void pragma::gui::ConfigSkin::Initialize(StyleProperty &rootStyle, const udm::PropertyWrapper &data) {}
@@ -963,8 +943,6 @@ std::optional<pragma::gui::Style> pragma::gui::JsonSkinBase::ComputeStyle(types:
 
 	Style style;
 	for(auto *cl : elClasses) {
-		if(has_state_descendants(*cl))
-			style.propertyMap->hasStateDescendants = true;
 		// Base properties
 		for(const auto &[name, prop] : cl->properties)
 			style.propertyMap->properties[name] = prop;
