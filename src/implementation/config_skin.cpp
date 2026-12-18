@@ -1673,7 +1673,12 @@ void pragma::gui::ConfigSkin::ApplyStyle(types::WIBase &el, Style &style) const
 	auto alignX = style.GetPropertyValue<udm::String>("alignX");
 	auto alignY = style.GetPropertyValue<udm::String>("alignY");
 	if(alignX || alignY) {
-		el.ClearAnchor();
+		if(alignX)
+			for(auto e : {Anchor::Edge::Left, Anchor::Edge::Right, Anchor::Edge::HorizontalCenter})
+				el.SetAnchorEdgeEnabled(e, false);
+		if(alignY)
+			for(auto e : {Anchor::Edge::Top, Anchor::Edge::Bottom, Anchor::Edge::VerticalCenter})
+				el.SetAnchorEdgeEnabled(e, false);
 
 		if(alignX) {
 			constexpr AlignInfo alignInfoX {{"left", "marginLeft", Anchor::Edge::Left}, {"right", "marginRight", Anchor::Edge::Right}, "offsetX", true};
