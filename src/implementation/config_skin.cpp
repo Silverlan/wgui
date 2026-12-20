@@ -1330,10 +1330,16 @@ static void apply_anchor_align(pragma::gui::types::WIBase &el, const pragma::gui
 	}
 }
 
-static void apply_background(pragma::gui::types::WIBase &el, const pragma::gui::Style &style)
+static void apply_background(pragma::gui::types::WIBase &el, const pragma::gui::Style &style, bool partial)
 {
 	if(!style.FindProperty("background") && !style.FindProperty("backgroundColor"))
-		return; // Early exit
+	{
+		if(!partial) { // the element's own full style has no background, we need to hide it if it exists
+			if(auto *bg = el.GetFirstChildByName("skin_background"))
+				bg->SetVisible(false);
+		}
+		return;
+	}
 	struct BackgroundInfo {
 		std::optional<Color> color {};
 		std::optional<uint8_t> alpha {};
@@ -1466,7 +1472,7 @@ static void apply_background(pragma::gui::types::WIBase &el, const pragma::gui::
 		bg->SetVisible(false);
 }
 
-static void apply_outline(pragma::gui::types::WIBase &el, const pragma::gui::Style &style)
+static void apply_outline(pragma::gui::types::WIBase &el, const pragma::gui::Style &style, bool partial)
 {
 	auto *ol = el.GetFirstChildByName("skin_outline");
 	if(auto outlineWidth = style.GetPropertyValue<udm::Int32>("outlineWidth"); outlineWidth && *outlineWidth > 0) {
@@ -1485,7 +1491,7 @@ static void apply_outline(pragma::gui::types::WIBase &el, const pragma::gui::Sty
 		}
 		ol->SetVisible(true);
 	}
-	else if(ol)
+	else if(ol && !partial)
 		ol->SetVisible(false);
 }
 
@@ -1578,7 +1584,7 @@ static pragma::gui::TransitionSet parse_transitions(const pragma::gui::StyleProp
 	return set;
 }
 
-void pragma::gui::ConfigSkin::ApplyStyle(types::WIBase &el, Style &style) const
+void pragma::gui::ConfigSkin::ApplyStyle(types::WIBase &el, Style &style, bool partial) const
 {
 	auto &anim = WGUI::GetInstance().GetAnimator();
 	if(auto tr = style.FindProperty("transition"); tr)
@@ -1704,8 +1710,8 @@ void pragma::gui::ConfigSkin::ApplyStyle(types::WIBase &el, Style &style) const
 		}
 	}
 
-	apply_background(el, style);
-	apply_outline(el, style);
+	apply_background(el, style, partial);
+	apply_outline(el, style, partial);
 
 	for(auto &[selector, childStyle] : style.descendants) {
 		auto matchingDescendants = find_matching_descendants(el, selector);
@@ -1718,7 +1724,7 @@ void pragma::gui::ConfigSkin::ApplyStyle(types::WIBase &el, Style &style) const
 					immediateParent:SetChildMargin(child, l, t, r, b)
 				end
 			end*/
-			ApplyStyle(*child, childStyle);
+			ApplyStyle(*child, childStyle, true);
 		}
 	}
 
@@ -1743,7 +1749,7 @@ void pragma::gui::ConfigSkin::ApplyStyle(types::WIBase &el, Style &style) const
 
 		if(decEl) {
 			decEl->SetVisible(true);
-			ApplyStyle(*decEl, decStyle);
+			ApplyStyle(*decEl, decStyle, false);
 		}
 	}
 }

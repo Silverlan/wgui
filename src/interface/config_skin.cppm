@@ -195,7 +195,7 @@ export namespace pragma::gui {
 		const std::unordered_map<util::GString, StyleClassState> &GetStyleClassStates() const;
 	  protected:
 		void ResolveConstant(std::string &value);
-		virtual void ApplyStyle(types::WIBase &el, Style &style) const;
+		virtual void ApplyStyle(types::WIBase &el, Style &style, bool partial = false) const;
 		void Load(StyleProperty &styleProp);
 		virtual void Initialize(StyleProperty &rootStyle, const udm::PropertyWrapper &data);
 		virtual void Initialize(types::WIBase &el, Style &style);
