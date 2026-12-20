@@ -290,6 +290,11 @@ export namespace pragma::gui {
 		void SetLogHandler(const std::function<void(std::string_view, util::LogSeverity)> &logger);
 		void Log(std::string_view msg, util::LogSeverity severity) const;
 
+		void SetHoverCheckEnabled(bool enabled);
+		bool IsHoverCheckEnabled() const;
+		void SetCursorMoveCheckEnabled(bool enabled);
+		bool IsCursorMoveCheckEnabled() const;
+
 		size_t GetLastThinkIndex() const;
 		TooltipManager &GetTooltipManager() { return m_tooltipManager; }
 
@@ -352,6 +357,9 @@ export namespace pragma::gui {
 		std::function<void(Element &, platform::Key, int, platform::KeyState, platform::Modifier)> m_keyboardCallback;
 		std::function<void(Element &, unsigned int)> m_charCallback;
 		std::function<void(Element &, Vector2)> m_scrollCallback;
+
+		bool m_hoverCheckEnabled = true;
+		bool m_cursorMoveCheckEnabled = true;
 
 		std::unique_ptr<Animator> m_animator;
 		ChronoTime m_time = {};

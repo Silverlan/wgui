@@ -1376,8 +1376,8 @@ void pragma::gui::types::WIBase::Think(const std::shared_ptr<prosper::IPrimaryCo
 	//	Update();
 	ApplySkin();
 	//if(*m_bHasFocus == true)
+	if(WGUI::GetInstance().IsHoverCheckEnabled())
 	{
-		auto &context = WGUI::GetInstance().GetContext();
 		auto *window = GetRootWindow();
 		if(window) {
 			auto *el = GetBaseRootElement();
@@ -1386,7 +1386,7 @@ void pragma::gui::types::WIBase::Think(const std::shared_ptr<prosper::IPrimaryCo
 		}
 	}
 
-	if(math::is_flag_set(m_stateFlags, StateFlags::MouseCheckEnabledBit) && IsVisible()) {
+	if(math::is_flag_set(m_stateFlags, StateFlags::MouseCheckEnabledBit) && IsVisible() && WGUI::GetInstance().IsCursorMoveCheckEnabled()) {
 		int x, y;
 		GetMousePos(&x, &y);
 		UpdateCursorMove(x, y);

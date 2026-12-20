@@ -377,6 +377,10 @@ void pragma::gui::WGUI::Log(std::string_view msg, util::LogSeverity severity) co
 		return;
 	m_logHandler(msg, severity);
 }
+void pragma::gui::WGUI::SetHoverCheckEnabled(bool enabled) { m_hoverCheckEnabled = enabled; }
+bool pragma::gui::WGUI::IsHoverCheckEnabled() const { return m_hoverCheckEnabled; }
+void pragma::gui::WGUI::SetCursorMoveCheckEnabled(bool enabled) { m_cursorMoveCheckEnabled = enabled; }
+bool pragma::gui::WGUI::IsCursorMoveCheckEnabled() const { return m_cursorMoveCheckEnabled; }
 size_t pragma::gui::WGUI::GetLastThinkIndex() const { return m_thinkIndex; }
 void pragma::gui::WGUI::BeginDraw()
 {
