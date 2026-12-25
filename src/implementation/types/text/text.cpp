@@ -195,6 +195,8 @@ pragma::gui::types::WITextBase *pragma::gui::types::WIText::GetBaseElement() { r
 
 void pragma::gui::types::WIText::OnSizeChanged(const Vector2i &oldSize, ChangeSource changeSource)
 {
+	if(m_fitParentWidth)
+		return;
 	if(GetWidth() != oldSize.x && m_autoBreak != AutoBreak::NONE)
 		SizeToContents(true, true, changeSource);
 }
@@ -236,7 +238,7 @@ uint32_t pragma::gui::types::WIText::GetTotalLineCount() const
 	if(m_lineInfos.empty())
 		return 0;
 	auto &lastLine = m_lineInfos.back();
-	return lastLine.subLineIndexOffset + (lastLine.subLines.empty() ? 1 : lastLine.subLines.size());
+	return lastLine.subLineIndexOffset + lastLine.GetNumLines();
 }
 int pragma::gui::types::WIText::GetLineHeight() const { return m_font->GetBoundingBoxHeight() + m_breakHeight; }
 int pragma::gui::types::WIText::GetBreakHeight() { return m_breakHeight; }
@@ -338,6 +340,101 @@ void pragma::gui::types::WIText::ApplyStyle(Style &style)
 		else
 			style.LogInvalidProperty("shadowOffset");
 	}
+
+	if(auto wrap = style.GetPropertyValue<udm::String>("wrap"); wrap) {
+		if(*wrap == "none")
+			SetAutoBreakMode(AutoBreak::NONE);
+		else if(*wrap == "word")
+			SetAutoBreakMode(AutoBreak::WHITESPACE);
+		else if(*wrap == "char")
+			SetAutoBreakMode(AutoBreak::ANY);
+		else
+			style.LogInvalidProperty("wrap");
+		SetAutoSizeToText(true);
+		SetFitParentWidth(GetAutoBreakMode() != AutoBreak::NONE && !style.FindProperty("width"));
+	}
+	if(auto maxLines = style.GetPropertyValue<udm::Int32>("maxLines"); maxLines)
+		SetMaxLineCount(*maxLines > 0 ? static_cast<uint32_t>(*maxLines) : 0u);
+	if(auto overflow = style.GetPropertyValue<udm::String>("textOverflow"); overflow) {
+		if(*overflow == "clip")
+			SetTextOverflow(TextOverflow::Clip);
+		else if(*overflow == "ellipsis")
+			SetTextOverflow(TextOverflow::Ellipsis);
+		else
+			style.LogInvalidProperty("textOverflow");
+	}
+}
+
+void pragma::gui::types::WIText::SetMaxLineCount(uint32_t count)
+{
+	if(count == m_maxLines)
+		return;
+	m_maxLines = count;
+	ScheduleRenderUpdate(true);
+}
+void pragma::gui::types::WIText::SetTextOverflow(TextOverflow overflow)
+{
+	if(overflow == m_overflow)
+		return;
+	m_overflow = overflow;
+	ScheduleRenderUpdate(true);
+}
+void pragma::gui::types::WIText::SetFitParentWidth(bool b)
+{
+	if(b == m_fitParentWidth)
+		return;
+	m_fitParentWidth = b;
+	OnParentChanged(nullptr, GetParent());
+	ScheduleRenderUpdate(true);
+}
+void pragma::gui::types::WIText::OnParentChanged(WIBase *oldParent, WIBase *newParent)
+{
+	WIBase::OnParentChanged(oldParent, newParent);
+	if(m_cbParentSize.IsValid())
+		m_cbParentSize.Remove();
+	if(!m_fitParentWidth || !newParent)
+		return;
+	m_cbParentSize = newParent->AddCallback("OnSizeChanged", FunctionCallback<void>::Create([this]() {
+		if(GetWrapWidth() != m_lastWrapWidth)
+			ScheduleRenderUpdate();
+	}));
+	ScheduleRenderUpdate(true);
+}
+bool pragma::gui::types::WIText::IsTruncated() const
+{
+	for(auto &lineInfo : m_lineInfos) {
+		if(lineInfo.truncated || lineInfo.hidden)
+			return true;
+	}
+	return false;
+}
+
+// The width at which lines are broken
+int32_t pragma::gui::types::WIText::GetWrapWidth() const
+{
+	auto max = GetMaxWidth();
+	if(m_fitParentWidth) {
+		auto *parent = GetParent();
+		auto w = parent ? parent->GetInnerWidth() : 0;
+		if(w <= 0)
+			return max ? *max : std::numeric_limits<int32_t>::max();
+		return max ? std::min(w, *max) : w;
+	}
+
+	auto w = max ? *max : GetWidth();
+	return (w > 0 && GetWidth() > 0) ? w : 0;
+}
+
+const pragma::string::Utf8String &pragma::gui::types::WIText::GetEllipsisString() const
+{
+	// If there is a ("...") character in the font, we'll use that, otherwise fall back to actual three dots
+	static constexpr char32_t ELLIPSIS_CODE_POINT = 0x2026;
+	static constexpr char *ELLIPSIS_UTF8 = "\xE2\x80\xA6";
+	static constexpr char *THREE_DOTS = "...";
+
+	static const string::Utf8String ellipsis {ELLIPSIS_UTF8};
+	static const string::Utf8String dots {THREE_DOTS};
+	return (m_font && m_font->GetGlyphInfo(ELLIPSIS_CODE_POINT)) ? ellipsis : dots;
 }
 
 int pragma::gui::types::WIText::GetTextHeight()
@@ -407,6 +504,10 @@ bool pragma::gui::types::WIText::IsDirty() const { return math::is_flag_set(m_fl
 
 void pragma::gui::types::WIText::SizeToContents(bool x, bool y, ChangeSource changeSource)
 {
+	if(m_fitParentWidth && GetAutoBreakMode() != AutoBreak::NONE) {
+		ScheduleRenderUpdate();
+		return;
+	}
 	int w, h;
 	GetTextSize(&w, &h);
 	w = ClampWidth(w);

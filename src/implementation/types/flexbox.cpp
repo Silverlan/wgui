@@ -259,6 +259,7 @@ void pragma::gui::types::BaseBox::SetChildMargin(const WIBase &el, int32_t left,
 	ScheduleUpdate();
 }
 
+int32_t pragma::gui::types::BaseBox::GetInnerWidth() const { return GetWidth() - GetPadding().left - GetPadding().right; }
 pragma::gui::types::BoxOffsets pragma::gui::types::BaseBox::GetChildMargin(const WIBase &el) const
 {
 	auto it = m_childLayout.find(&el);

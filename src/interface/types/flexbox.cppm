@@ -44,6 +44,8 @@ export namespace pragma::gui::types {
 		void SetSpacing(int32_t spacing);
 		int32_t GetSpacing() const { return m_spacing; }
 
+		int32_t GetInnerWidth() const override;
+
 		void SetPadding(int32_t left, int32_t top, int32_t right, int32_t bottom);
 		void SetPadding(Edge edge, int32_t padding);
 		const BoxOffsets &GetPadding() const { return m_padding; }

@@ -9,11 +9,19 @@ void pragma::gui::types::WIText::UpdateSubLines()
 {
 	if(m_autoBreak == AutoBreak::NONE)
 		return;
+	m_lastWrapWidth = GetWrapWidth();
 	auto &lines = m_text->GetLines();
 	string::ShiftOffset lineShift = 0;
 	uint32_t curTagIdx = 0;
+	uint32_t numLinesUsed = 0;
 	for(auto i = decltype(lines.size()) {0u}; i < lines.size(); ++i) {
-		if(BreakLineByWidth(i, lineShift) == false)
+		std::optional<uint32_t> maxSubLines;
+		if(m_maxLines > 0)
+			maxSubLines = (numLinesUsed < m_maxLines) ? (m_maxLines - numLinesUsed) : 0u;
+		auto changed = BreakLineByWidth(i, lineShift, maxSubLines);
+		if(i < m_lineInfos.size())
+			numLinesUsed += m_lineInfos.at(i).GetNumLines();
+		if(changed == false)
 			continue;
 		// Number of sub-lines have changed, we have to mark the tags associated with this line
 		// as dirty
@@ -35,37 +43,52 @@ void pragma::gui::types::WIText::UpdateSubLines()
 	PerformTextPostProcessing();
 	CallCallbacks<void>("OnContentsChanged");
 }
-bool pragma::gui::types::WIText::BreakLineByWidth(uint32_t lineIndex, string::ShiftOffset &lineShift)
+bool pragma::gui::types::WIText::BreakLineByWidth(uint32_t lineIndex, string::ShiftOffset &lineShift, std::optional<uint32_t> maxSubLines)
 {
-	auto maxWidth = GetWidth();
-	if(auto w = GetMaxWidth(); w)
-		maxWidth = *w;
-	if(m_autoBreak == AutoBreak::NONE || math::min(maxWidth, GetWidth()) == 0 || lineIndex >= m_lineInfos.size() || m_lineInfos.at(lineIndex).wpLine.expired())
+	auto maxWidth = GetWrapWidth();
+	if(m_autoBreak == AutoBreak::NONE || maxWidth <= 0 || lineIndex >= m_lineInfos.size() || m_lineInfos.at(lineIndex).wpLine.expired())
 		return false;
 	auto *font = GetFont();
 	auto &lineInfo = m_lineInfos.at(lineIndex);
+	auto oldNumLines = static_cast<string::ShiftOffset>(lineInfo.GetNumLines());
+	auto shiftBuffers = [&lineInfo, &lineShift]() {
+		for(auto i = decltype(lineInfo.GetBufferCount()) {0u}; i < lineInfo.GetBufferCount(); ++i)
+			lineInfo.GetBufferInfo(i)->absLineIndex += lineShift;
+	};
+
+	// Hide lines that are below the max number of lines
+	if(maxSubLines && *maxSubLines == 0) {
+		auto changed = !lineInfo.hidden;
+		lineInfo.hidden = true;
+		lineInfo.truncated = lineInfo.ellipsis = false;
+		lineInfo.subLines.clear();
+		lineInfo.width = 0;
+		if(changed)
+			lineInfo.bufferUpdateRequired = true;
+		lineShift -= oldNumLines;
+		return changed;
+	}
+	auto wasHidden = lineInfo.hidden;
+	lineInfo.hidden = false;
+
 	auto line = lineInfo.wpLine.lock();
 	auto &strLine = line->GetFormattedLine().GetText();
 	auto strView = string::Utf8StringView {strLine};
-	auto len = line->GetAbsFormattedLength() - 1;
-	auto i = line->GetAbsFormattedLength();
-	auto breakMode = m_autoBreak;
-	if(lineInfo.subLines.size() <= 1) {
-		// If we previously only had one line, the chance that we have to split the line is
-		// low. Perform a quick check to confirm and exit early if possible.
+
+	if(lineInfo.subLines.size() <= 1 && !lineInfo.truncated && !wasHidden) {
 		int wText = 0;
 		FontManager::GetTextSize(strLine, 0u, font, &wText);
 		if(wText <= maxWidth) {
-			// We're not updating the line buffers, so we have to change the
-			// line indices of the existing buffers
-			auto numBuffers = lineInfo.GetBufferCount();
-			for(auto i = decltype(numBuffers) {0u}; i < numBuffers; ++i)
-				lineInfo.GetBufferInfo(i)->absLineIndex += lineShift;
+			lineInfo.width = wText;
+			shiftBuffers();
 			return false;
 		}
 	}
+
 	auto oldSubLines = lineInfo.subLines;
-	auto numSubLines = lineInfo.subLines.empty() ? 1 : lineInfo.subLines.size();
+	auto oldTruncated = lineInfo.truncated;
+	auto oldEllipsis = lineInfo.ellipsis;
+	auto oldVisibleLength = lineInfo.visibleLength;
 	lineInfo.subLines.clear();
 	const auto fBreakLine = [this, maxWidth, &strView, &lineInfo, font](string::CharOffset charOffset) -> std::optional<string::CharOffset> {
 		auto startOffset = charOffset;
@@ -100,20 +123,67 @@ bool pragma::gui::types::WIText::BreakLineByWidth(uint32_t lineIndex, string::Sh
 	while(startOffset.has_value())
 		startOffset = fBreakLine(*startOffset);
 
-	auto newNumSubLines = lineInfo.subLines.size();
-	auto subLinesHaveChanged = newNumSubLines != numSubLines || lineInfo.subLines != oldSubLines;
-	if(subLinesHaveChanged)
-		lineInfo.bufferUpdateRequired = true;
-	else {
-		// Sublines haven't changed, no need to update the buffers.
-		// The line indices have to be updated manually, however.
-		auto numBuffers = lineInfo.GetBufferCount();
-		for(auto i = decltype(numBuffers) {0u}; i < numBuffers; ++i)
-			lineInfo.GetBufferInfo(i)->absLineIndex += lineShift;
+	// Apply line limit
+	lineInfo.truncated = lineInfo.ellipsis = false;
+	lineInfo.visibleLength = strView.length();
+	if(maxSubLines && lineInfo.subLines.size() > *maxSubLines) {
+		lineInfo.subLines.resize(*maxSubLines);
+		lineInfo.truncated = true;
+		string::CharOffset start = 0;
+		for(size_t i = 0; i + 1 < lineInfo.subLines.size(); ++i)
+			start += lineInfo.subLines[i];
+		auto &last = lineInfo.subLines.back();
+		if(m_overflow == TextOverflow::Ellipsis) {
+			// truncate with ellipsis
+			int32_t wEllipsis = 0;
+			FontManager::GetTextSize(GetEllipsisString(), 0u, font, &wEllipsis);
+			int32_t w = 0;
+			string::CharOffset keep = 0;
+			while(keep < last) {
+				int32_t wChar = 0;
+				FontManager::GetTextSize(strView.at(start + keep), 0u, font, &wChar);
+				if(w + wChar + wEllipsis > maxWidth)
+					break;
+				w += wChar;
+				++keep;
+			}
+			while(keep > 0 && (strView.at(start + keep - 1) == ' ' || strView.at(start + keep - 1) == '\t'))
+				--keep; // no space before the ellipsis
+			lineInfo.visibleLength = start + keep;
+			lineInfo.ellipsis = true;
+			last = keep + static_cast<string::CharOffset>(GetEllipsisString().size()); // line includes ellipsis
+		}
+		else
+			lineInfo.visibleLength = start + last;
 	}
 
-	lineShift += static_cast<string::ShiftOffset>(newNumSubLines) - static_cast<string::ShiftOffset>(numSubLines);
-	return subLinesHaveChanged;
+	// Width of the widest visible sub-line
+	lineInfo.width = 0;
+	string::CharOffset offset = 0;
+	for(size_t i = 0; i < lineInfo.subLines.size(); ++i) {
+		auto n = lineInfo.subLines[i];
+		int32_t w = 0;
+		if(lineInfo.ellipsis && i + 1 == lineInfo.subLines.size()) {
+			auto nText = n - static_cast<string::CharOffset>(GetEllipsisString().size());
+			FontManager::GetTextSize(strView.substr(offset, nText), 0u, font, &w);
+			int32_t wEllipsis = 0;
+			FontManager::GetTextSize(GetEllipsisString(), 0u, font, &wEllipsis);
+			w += wEllipsis;
+		}
+		else
+			FontManager::GetTextSize(strView.substr(offset, n), 0u, font, &w);
+		lineInfo.width = std::max(lineInfo.width, w);
+		offset += n;
+	}
+
+	auto newNumLines = static_cast<string::ShiftOffset>(lineInfo.GetNumLines());
+	auto changed = wasHidden || newNumLines != oldNumLines || lineInfo.subLines != oldSubLines || lineInfo.truncated != oldTruncated || lineInfo.ellipsis != oldEllipsis || lineInfo.visibleLength != oldVisibleLength;
+	if(changed)
+		lineInfo.bufferUpdateRequired = true;
+	else
+		shiftBuffers();
+	lineShift += newNumLines - oldNumLines;
+	return changed;
 }
 
 void pragma::gui::types::WIText::SetPrefixText(const std::string &text) { m_prefix = text; }
@@ -169,7 +239,7 @@ void pragma::gui::types::WIText::PerformTextPostProcessing()
 			lineInfo.subLineIndexOffset = 0;
 		else {
 			auto &prevLine = m_lineInfos.at(lineIndex - 1);
-			lineInfo.subLineIndexOffset = prevLine.subLineIndexOffset + (prevLine.subLines.empty() ? 1 : prevLine.subLines.size());
+			lineInfo.subLineIndexOffset = prevLine.subLineIndexOffset + prevLine.GetNumLines();
 		}
 	}
 	AutoSizeToText();
@@ -178,6 +248,15 @@ void pragma::gui::types::WIText::AutoSizeToText()
 {
 	if(ShouldAutoSizeToText() == false)
 		return;
+	if(m_fitParentWidth && GetAutoBreakMode() != AutoBreak::NONE) {
+		if(math::is_flag_set(m_flags, Flags::RenderTextScheduled | Flags::FullUpdateScheduled))
+			return;
+		int32_t w = 0;
+		for(auto &lineInfo : m_lineInfos)
+			w = std::max(w, lineInfo.width);
+		WIBase::SetSize(w, GetTextHeight(), ChangeSource::Content);
+		return;
+	}
 	// Calling SizeToContents here would result in infinite recursion
 	int32_t w, h;
 	if(GetAutoBreakMode() == AutoBreak::NONE)

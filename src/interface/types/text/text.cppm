@@ -20,6 +20,7 @@ export import pragma.string.formatted_text;
 export import pragma.string.unicode;
 
 export namespace pragma::gui::types {
+	enum class TextOverflow : uint8_t { Clip = 0, Ellipsis };
 	class DLLWGUI WITextBase : public WIBase {
 	  public:
 		struct SubBufferInfo {
@@ -85,6 +86,13 @@ export namespace pragma::gui::types {
 			bool bufferUpdateRequired = true;
 			string::LineIndex subLineIndexOffset = 0;
 			std::vector<string::TextLength> subLines = {};
+
+			bool hidden = false;                  // line is below max lines
+			bool truncated = false;               // cut off at the characters-per-line limit
+			bool ellipsis = false;                // uses "..." at cutoff
+			string::CharOffset visibleLength = 0; // number of visible characters
+			int32_t width = 0;                    // widest sub-line width
+			uint32_t GetNumLines() const { return hidden ? 0u : (subLines.empty() ? 1u : static_cast<uint32_t>(subLines.size())); }
 		  private:
 			std::vector<WITextBase::SubBufferInfo> buffers = {};
 		};
@@ -137,6 +145,15 @@ export namespace pragma::gui::types {
 
 		bool IsTextHidden() const;
 		void HideText(bool hide = true);
+
+		void SetMaxLineCount(uint32_t count);
+		uint32_t GetMaxLineCount() const { return m_maxLines; }
+		void SetTextOverflow(TextOverflow overflow);
+		TextOverflow GetTextOverflow() const { return m_overflow; }
+		void SetFitParentWidth(bool b);
+		bool ShouldFitParentWidth() const { return m_fitParentWidth; }
+		bool IsTruncated() const;
+		void OnParentChanged(WIBase *oldParent, WIBase *newParent) override;
 
 		void UpdateSubLines();
 		void AppendText(const string::Utf8StringArg &text);
@@ -246,7 +263,14 @@ export namespace pragma::gui::types {
 		unsigned int m_wTexture;
 		unsigned int m_hTexture;
 
-		bool BreakLineByWidth(uint32_t lineIndex, string::ShiftOffset &lineShift);
+		bool BreakLineByWidth(uint32_t lineIndex, string::ShiftOffset &lineShift, std::optional<uint32_t> maxSubLines);
+		int32_t GetWrapWidth() const;
+		const string::Utf8String &GetEllipsisString() const;
+		uint32_t m_maxLines = 0;
+		TextOverflow m_overflow = TextOverflow::Clip;
+		bool m_fitParentWidth = false;
+		int32_t m_lastWrapWidth = -1;
+		CallbackHandle m_cbParentSize;
 
 		void PerformTextPostProcessing();
 		void AutoSizeToText();

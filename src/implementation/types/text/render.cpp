@@ -403,7 +403,7 @@ void pragma::gui::types::WIText::InitializeTextBuffers(const std::shared_ptr<pro
 		if(lineInfo.bufferUpdateRequired == true)
 			InitializeTextBuffers(drawCmd, lineInfo, lineIndex);
 		if(lineInfo.subLines.empty() == false)
-			lineIndex += lineInfo.subLines.size();
+			lineIndex += lineInfo.GetNumLines();
 		else
 			++lineIndex;
 	}
@@ -412,7 +412,7 @@ void pragma::gui::types::WIText::InitializeTextBuffers(const std::shared_ptr<pro
 void pragma::gui::types::WIText::InitializeTextBuffers(const std::shared_ptr<prosper::IPrimaryCommandBuffer> &drawCmd, LineInfo &lineInfo, string::LineIndex lineIndex)
 {
 	lineInfo.bufferUpdateRequired = false;
-	if(lineInfo.wpLine.expired() == true) {
+	if(lineInfo.wpLine.expired() == true || lineInfo.hidden) {
 		lineInfo.ClearBuffers();
 		return;
 	}
@@ -552,6 +552,13 @@ void pragma::gui::types::WIText::InitializeTextBuffers(const std::shared_ptr<pro
 	int32_t x = 0u;
 	auto pLine = lineInfo.wpLine.lock();
 	auto lineView = string::Utf8StringView {static_cast<const string::Utf8String &>(pLine->GetFormattedLine())};
+	string::Utf8String displayText;
+	if(lineInfo.truncated) {
+		displayText = string::Utf8String {lineView.substr(0, lineInfo.visibleLength)};
+		if(lineInfo.ellipsis)
+			displayText += GetEllipsisString();
+		lineView = string::Utf8StringView {displayText};
+	}
 	auto subString = lineView;
 	string::CharOffset offset = 0;
 	auto subLines = lineInfo.subLines;

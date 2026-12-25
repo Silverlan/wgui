@@ -235,6 +235,10 @@ export namespace pragma::gui {
 			Vector2 GetAbsolutePos(bool includeRotation = true) const;
 			void SetAbsolutePos(const Vector2 &pos);
 			Vector2 GetRelativePos(const Vector2 &absPos) const;
+
+			virtual int32_t GetInnerWidth() const { return GetWidth(); }
+			virtual void OnParentChanged(WIBase *oldParent, WIBase *newParent) {}
+
 			std::vector<WIHandle> *GetChildren();
 			void GetChildren(const std::string &className, std::vector<WIHandle> &children);
 			WIBase *GetFirstChild(const std::string &className);
